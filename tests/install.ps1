@@ -31,6 +31,9 @@ try {
     $log = & $pwsh -NoProfile -NonInteractive -File (Join-Path $source 'install.ps1') -SkillOnly 2>&1
     if (!$LASTEXITCODE -or ($log -join ' ') -notmatch 'Unrecognized or modified' -or
         (Get-FileHash -LiteralPath $doc).Hash -ne $before) {throw 'Local edit protection failed.'}
+    # The last child must fail to protect the edit. Do not leak its expected
+    # nonzero exit code to an enclosing pwsh GitHub Actions step.
+    $global:LASTEXITCODE = 0
     Write-Host 'PASS: clean installation, reinstall, local edit protection.'
 } finally {
     $env:USERPROFILE = $prior
