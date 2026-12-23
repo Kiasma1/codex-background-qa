@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="356" viewBox="0 0 1280 356" role="img" aria-labelledby="title desc">
+  <title id="title">Background QA for Codex</title>
+  <desc id="desc">A test window and check marks behind the working desktop. Run tests. Keep your desktop.</desc>
+  <defs>
+    <linearGradient id="base" x2="1" y2=".25"><stop stop-color="#0a1223"/><stop offset="1" stop-color="#122541"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#16658d" stop-opacity=".55"/><stop offset="1" stop-color="#16658d" stop-opacity="0"/></radialGradient>
+    <linearGradient id="glass" x1="0" x2=".85" y2="1"><stop stop-color="#254665"/><stop offset="1" stop-color="#101f37"/></linearGradient>
+    <linearGradient id="rim" x2=".8" y2="1"><stop stop-color="#759ed2"/><stop offset="1" stop-color="#294864"/></linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.2" fill="#86cadf" opacity=".29"/></pattern>
+    <clipPath id="panel"><rect width="1280" height="356" rx="26"/></clipPath>
+    <g id="check"><circle r="13" fill="#143e4b"/><path d="M-5 0l4 4 7-8" fill="none" stroke="#6aefd2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+  </defs>
+  <g clip-path="url(#panel)">
+    <path fill="url(#base)" d="M0 0h1280v356H0z"/>
+    <ellipse cx="1010" cy="184" rx="480" ry="340" fill="url(#halo)"/>
+    <path fill="url(#dots)" d="M708 0h572v356H708z"/>
+    <g transform="translate(74 62)" stroke="#62edce" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M0 10V4Q0 0 4 0h6M22 0h6q4 0 4 4v6M32 22v6q0 4-4 4h-6M10 32H4q-4 0-4-4v-6"/>
+      <path d="M9 16l5 5 10-11"/>
+    </g>
+    <g font-family="Segoe UI,Arial,sans-serif">
+      <text x="124" y="85" font-size="18" letter-spacing="3.2" font-weight="700" fill="#77f0d6">CODEX SKILL</text>
+      <text x="69" y="188" font-size="80" letter-spacing="-3" font-weight="700" fill="#f4f8ff">Background <tspan fill="#70efd4">QA</tspan></text>
+      <text x="74" y="244" font-size="31" font-weight="400" fill="#bdd1e8">Run tests. Keep your desktop.</text>
+    </g>
+    <g font-family="Consolas,monospace" font-size="18" fill="#91aecf">
+      <text x="75" y="301"><tspan fill="#6aefd2">$</tspan>background-qa</text>
+    </g>
+    <g stroke-width="1.6">
+      <rect x="875" y="51" width="307" height="191" rx="17" fill="#11283f" stroke="#47718b"/>
+      <path d="M876 85h305" stroke="#315674"/>
+      <path d="M980 68h150" stroke="#3c6380" stroke-width="6" stroke-linecap="round"/>
+      <rect x="817" y="80" width="319" height="202" rx="17" fill="#183b57" stroke="#547c9f"/>
+      <rect x="767" y="111" width="321" height="198" rx="17" fill="#07172e" opacity=".55"/>
+      <rect x="767" y="101" width="321" height="198" rx="17" fill="url(#glass)" stroke="url(#rim)"/>
+      <path d="M768 140h319" stroke="#466681"/>
+      <g fill="#779cbd"><circle cx="791" cy="121" r="4"/><circle cx="806" cy="121" r="4"/><circle cx="821" cy="121" r="4"/></g>
+      <g stroke-linecap="round" stroke-width="9">
+        <path d="M836 176h148M836 220h106M836 264h136" stroke="#91b1cd"/>
+        <path d="M1005 176h32M963 220h43M993 264h24" stroke="#496985"/>
+      </g>
+      <use href="#check" x="803" y="176"/><use href="#check" x="803" y="220"/><use href="#check" x="803" y="264"/>
+      <circle cx="1091" cy="221" r="62" fill="#092f3b" stroke="#64e9ce" stroke-width="5"/>
+      <circle cx="1091" cy="221" r="48" fill="#114354"/>
+      <path d="M1067 221l16 16 31-33" stroke="#82f7d8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M1136 266l43 43" stroke="#6cecd3" stroke-width="14" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

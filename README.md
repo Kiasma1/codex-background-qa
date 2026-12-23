@@ -1,0 +1,143 @@
+<p align="center">
+  <img src="docs/banner.svg" alt="Background QA for Codex — Run tests. Keep your desktop." width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Kiasma1/codex-background-qa/actions/workflows/qa.yml"><img src="https://github.com/Kiasma1/codex-background-qa/actions/workflows/qa.yml/badge.svg" alt="Windows QA"></a>
+  <img src="https://img.shields.io/badge/Windows-x64-165D98?style=flat" alt="Windows x64">
+  <img src="https://img.shields.io/badge/Node.js-24-24775E?style=flat" alt="Node.js 24 recommended">
+  <img src="https://img.shields.io/badge/PowerShell-7.2%2B-34476B?style=flat" alt="PowerShell 7.2+">
+</p>
+
+<p align="center">
+  <strong>让 Codex 在后台模拟用户、复现 Bug。你继续用自己的电脑。</strong>
+</p>
+
+<p align="center">
+  <a href="#安装">一键安装</a>　·　<a href="#第一次测试">第一次测试</a>　·　<a href="#运行边界">运行边界</a>　·　<a href="#常见问题">常见问题</a>　·　<a href="README.en.md">English</a>
+</p>
+
+---
+
+在任意项目里，把一条用户任务交给 `$background-qa`。它会先看项目已有的测试入口，再选无头浏览器、离屏渲染或 Windows 隐藏桌面。发现异常后，用新样本重跑，给出最短复现步骤和证据。
+
+> `$background-qa` 帮我测一下编辑器。新建一篇中文文稿，保存后重新打开，再试一次同名导出。检查内容有没有丢，旧文件有没有被覆盖。只报告问题，别动我的前台。
+
+**默认不接管鼠标、键盘、剪贴板和窗口焦点。** 无法确认隔离时，跳过对应交互并说明原因，其他后台检查继续。
+
+## 安装
+
+适用于 **Windows x64**。先准备 [Codex](https://developers.openai.com/codex/)、[PowerShell 7.2+](https://aka.ms/powershell) 和 [Node.js 24 x64](https://nodejs.org/)（含 npm）。安装只面向当前用户，无需管理员权限或模型密钥。
+
+### 下载后双击
+
+**[下载最新 ZIP](https://github.com/Kiasma1/codex-background-qa/archive/refs/heads/main.zip)** → 解压到本地 → 双击 [Install.cmd](Install.cmd)。看到 `Ready.` 后，在任意项目的新 Codex 会话里输入 `$background-qa`。
+
+### PowerShell 一行安装
+
+已安装 [Git](https://git-scm.com/downloads) 时，在存放工具的目录运行一次。
+
+```powershell
+git clone --depth 1 https://github.com/Kiasma1/codex-background-qa.git && pwsh -NoProfile -File .\codex-background-qa\install.ps1
+```
+
+<details>
+<summary><strong>安装器会下载什么、写到哪里？</strong></summary>
+
+| 位置 | 内容 |
+| --- | --- |
+| `$HOME\.agents\skills\background-qa` | Codex 用户级技能，跨项目复用 |
+| `$HOME\.background-qa` | npm 依赖、校验过 SHA-256 的工作区程序、专用 Chrome for Testing |
+| `$HOME\.background-qa-backups` | 仅在迁移已识别的未修改预览版时保留原版本 |
+
+安装器先运行离线自检，再注册技能和准备运行环境。依赖使用[随附锁文件](skills/background-qa/scripts/package-lock.json)，禁用 npm 安装脚本。不会启动被测桌面应用、配置 Claude、调用模型或更改项目文件。
+
+网络中断后可在解压或克隆出来的仓库根目录重试。重复安装会复用可验证的依赖。检测到手动修改或未知版本时会停止，保留已有文件。
+
+```powershell
+# 只做离线检查
+pwsh -NoProfile -File .\install.ps1 -CheckOnly
+
+# 只注册技能，不下载依赖
+pwsh -NoProfile -File .\install.ps1 -SkillOnly
+
+# 继续完整安装
+pwsh -NoProfile -File .\install.ps1
+```
+
+[查看安装入口](install.ps1) · [查看依赖安装脚本](skills/background-qa/scripts/setup.ps1)
+
+</details>
+
+## 第一次测试
+
+安装后从仓库根目录运行以下命令。它会开启一个仅监听本机回环地址的临时页面，用无头浏览器填写笔记、保存并刷新，核对内容后关闭本次会话。无需真实账号或视觉模型。
+
+```powershell
+node .\tests\web-smoke.mjs
+```
+
+之后切换到自己的项目，直接告诉 Codex 要验证的用户任务。
+
+| 目标 | 可以这样说 |
+| --- | --- |
+| Web 表单 | `$background-qa 测试本地设置页。修改后取消，刷新确认原值，再保存并检查是否只提交一次。` |
+| Windows 编辑器 | `$background-qa 用临时文档测撤销、重做和重新打开。已有同名程序时只做离屏检查。` |
+| 命令行工具 | `$background-qa 测试中文路径、空输入和重复导出。核对退出码、错误提示和输出文件。` |
+| 回归测试 | `$background-qa 从最近的改动里挑两条高风险流程，用新样本复现失败，列出证据和没测到的部分。` |
+
+### 报告示例
+
+下面用虚构的设置页展示输出格式。
+
+| 结论 | 取消编辑后，刷新仍会显示新昵称 |
+| --- | --- |
+| 影响 | 用户无法放弃修改 |
+| 最短步骤 | 将昵称 A 改成 B → 点击取消 → 刷新 |
+| 预期与实际 | 预期保留 A，实际读到 B。测试后端收到一次写入请求 |
+| 复现率 | 两份独立测试数据均复现，2/2 |
+| 证据 | 操作前后截图、请求记录、数据回读结果 |
+| 未覆盖 | 未连接生产账号，未测试真实输入法 |
+
+## 运行边界
+
+| 路径 | 能验证什么 | 使用条件 |
+| --- | --- | --- |
+| 项目原生测试 | CLI、API、导出、文件回读、离屏渲染 | 默认优先。其他平台复用项目已有的测试入口 |
+| [agent-browser 0.45.1](skills/background-qa/references/web.md) | 页面交互、状态持久化、窄屏、页面错误 | 独立无头会话。默认只允许本机开发地址，不复用个人标签页或登录状态 |
+| [agent-workspace-windows 0.3.0](skills/background-qa/references/windows.md) | 可信 Windows 测试构建的窗口输入和截图 | 必须确认可独立运行。绑定 EXE、进程和窗口，禁用前台镜像和软件渲染开关 |
+| [Midscene.js 1.21.2](skills/background-qa/references/vision.md) | 隐藏窗口内的视觉定位和画面断言 | 默认关闭。只有明确授权本次截图与任务发送给指定模型后才启用 |
+
+> [!IMPORTANT]
+> **隐藏桌面仍使用当前用户的文件和网络权限，系统剪贴板也可能共享。** 只运行可信、支持独立实例的程序。遇到单实例转交、商店应用、真实剪贴板或输入法测试，使用关闭主机共享的一次性虚拟机。详见 [Windows 源码审阅](skills/background-qa/references/windows-review.md)。
+
+截图、报告和上游日志可能含有输入内容。用合成数据测试，分享前先脱敏。`-CheckOnly` 验证脚本和模拟流程，实际浏览器、桌面程序及模型仍需分别验证。
+
+## 常见问题
+
+<details>
+<summary><strong>下载 Chrome 失败，前面的步骤需要重做吗？</strong></summary>
+
+保留现有目录，确认能访问 GitHub Releases、npm、`googlechromelabs.github.io` 和 `storage.googleapis.com` 后，重新运行 `pwsh -NoProfile -File .\install.ps1`。离线环境可以按 [Web 指南](skills/background-qa/references/web.md) 指定专用 Chrome 路径。
+
+</details>
+
+<details>
+<summary><strong>为什么有时只给证据，没有判定通过？</strong></summary>
+
+脚本能确认操作已执行，业务结果还需要用截图、文件或测试后端核对。没有可验证的预期时，结果会标为待确认。没有模型密钥也可以使用固定步骤。
+
+</details>
+
+<details>
+<summary><strong>怎么停用或移除？</strong></summary>
+
+结束本技能启动的测试会话，将 `$HOME\.agents\skills\background-qa` 移到技能目录之外。确认没有其他用途后，可单独移走 `$HOME\.background-qa`。上游的工作区记录可能与其他任务共用，按运行 ID 核对，避免批量清理。
+
+</details>
+
+---
+
+[技能说明](skills/background-qa/SKILL.md) · [离线测试](skills/background-qa/scripts/selftest.mjs) · [安装测试](tests/install.ps1) · [浏览器实测](tests/web-smoke.mjs) · [反馈问题](https://github.com/Kiasma1/codex-background-qa/issues)
+
+基于 [agent-browser](https://github.com/vercel-labs/agent-browser)、[agent-workspace-windows](https://github.com/agent-sh/agent-workspace-windows) 和 [Midscene.js](https://github.com/web-infra-dev/midscene) 构建。

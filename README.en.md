@@ -1,0 +1,85 @@
+<p align="center">
+  <img src="docs/banner.svg" alt="Background QA for Codex — Run tests. Keep your desktop." width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Kiasma1/codex-background-qa/actions/workflows/qa.yml"><img src="https://github.com/Kiasma1/codex-background-qa/actions/workflows/qa.yml/badge.svg" alt="Windows QA"></a>
+  <img src="https://img.shields.io/badge/Windows-x64-165D98?style=flat" alt="Windows x64">
+  <img src="https://img.shields.io/badge/Node.js-24-24775E?style=flat" alt="Node.js 24 recommended">
+  <img src="https://img.shields.io/badge/PowerShell-7.2%2B-34476B?style=flat" alt="PowerShell 7.2+">
+</p>
+
+<p align="center"><strong>Give Codex a user journey to test while you keep working.</strong></p>
+
+<p align="center">
+  <a href="#install">Install</a>　·　<a href="#first-run">First run</a>　·　<a href="#boundaries">Boundaries</a>　·　<a href="README.md">简体中文</a>
+</p>
+
+---
+
+`$background-qa` looks for existing project tests first. It can use a fresh headless browser or a hidden Windows desktop when a task requires interaction. If isolation is uncertain, it skips that path, runs the remaining checks, and tells you what it could not verify.
+
+> `$background-qa` Check the settings page on my local test server. Edit a name, cancel and reload. Then save it and check that the backend received exactly one write. Use synthetic data and leave my desktop alone.
+
+## Install
+
+Use Windows x64 with [Codex](https://developers.openai.com/codex/), [PowerShell 7.2+](https://aka.ms/powershell) and [Node.js 24 x64 with npm](https://nodejs.org/). No administrator privileges or model API key are needed for setup.
+
+**[Download the ZIP](https://github.com/Kiasma1/codex-background-qa/archive/refs/heads/main.zip)**, extract it and double-click [Install.cmd](Install.cmd). With [Git](https://git-scm.com/downloads), you can also run this in PowerShell 7.
+
+```powershell
+git clone --depth 1 https://github.com/Kiasma1/codex-background-qa.git && pwsh -NoProfile -File .\codex-background-qa\install.ps1
+```
+
+The installer runs offline checks and registers the skill at `$HOME\.agents\skills\background-qa` for this user. It uses `$HOME\.background-qa` for npm dependencies, the verified Windows workspace executable and a dedicated Chrome for Testing. It skips npm lifecycle scripts and checks the workspace binary against a pinned SHA-256 digest.
+
+The installer backs up an exact, unmodified preview build to `$HOME\.background-qa-backups` before migrating it. A modified or unknown skill is left in place. From the extracted repository, use one of these commands to check, install offline or retry an interrupted download.
+
+```powershell
+# Validate files and run offline tests
+pwsh -NoProfile -File .\install.ps1 -CheckOnly
+
+# Register the skill without downloading tools
+pwsh -NoProfile -File .\install.ps1 -SkillOnly
+
+# Install or resume setup
+pwsh -NoProfile -File .\install.ps1
+```
+
+## First run
+
+From the repository root, run a self-contained browser check. It starts a temporary loopback server, saves a synthetic note, reloads the page, verifies the note and closes the test session.
+
+```powershell
+node .\tests\web-smoke.mjs
+```
+
+After setup shows `Ready.`, start a Codex conversation in any project.
+
+- **Web** — `$background-qa Exercise the empty state, retry and reload paths on the local test server. Check the persisted result.`
+- **Windows** — `$background-qa Test save and reopen with a disposable document. Use offscreen checks if another instance is running.`
+- **CLI** — `$background-qa Try Unicode paths, empty input and duplicate exports. Check exit codes and make sure the first file survives.`
+
+A report separates reproduced defects, observations that need confirmation and blocked checks. For each reproducible failure, expect the environment, minimal steps, expected and actual results, reproduction count and local evidence paths. Fixes are opt-in.
+
+## Boundaries
+
+| Path | Purpose | Default behavior |
+| --- | --- | --- |
+| Native project tests | CLIs, APIs, file readback, offscreen output | Prefer existing, trusted test entry points |
+| [agent-browser 0.45.1](https://github.com/vercel-labs/agent-browser) | Web interaction and visual evidence | New headless session with a dedicated browser. Localhost or 127.0.0.1 by default |
+| [agent-workspace-windows 0.3.0](https://github.com/agent-sh/agent-workspace-windows) | Classic Windows test builds | Requires a trusted independent instance. Binds actions to one process and window. No viewer |
+| [Midscene.js 1.21.2](https://github.com/web-infra-dev/midscene) | Optional visual actions and assertions in a hidden window | Off until you approve sending the test screenshots and task to the configured model for that run |
+
+> [!IMPORTANT]
+> A hidden desktop still has your account's file and network permissions and may share the clipboard. Use trusted builds and disposable data. For real clipboard operations, single-instance apps or uncertain isolation, use a disposable VM with host sharing disabled. Screenshots and logs may contain sensitive data. Review them before sharing.
+
+### Troubleshooting
+
+- **Chrome download failed.** Check access to GitHub Releases, npm, `googlechromelabs.github.io` and `storage.googleapis.com`. Re-run the full setup from the repository. For a trusted offline Chrome for Testing binary, set `BGQA_CHROME_EXE` to its absolute path for the test process and run `node skills/background-qa/scripts/web.mjs doctor`.
+- **Evidence only.** A completed action does not prove that the application saved the correct state. Verify the screenshot, saved file or test backend. Offline checks use mocks and do not test real GUI or model interactions.
+- **Remove the skill.** End its test sessions, then move `$HOME\.agents\skills\background-qa` outside the skills directory. Remove the dedicated runtime only if nothing else needs it. Check upstream workspace logs by run ID.
+
+[Skill instructions](skills/background-qa/SKILL.md) · [Installer](install.ps1) · [Offline tests](skills/background-qa/scripts/selftest.mjs) · [Windows review](skills/background-qa/references/windows-review.md) · [Report an issue](https://github.com/Kiasma1/codex-background-qa/issues)
+
+The detailed operator references and skill instructions are in Chinese. You can prompt Codex in English.
