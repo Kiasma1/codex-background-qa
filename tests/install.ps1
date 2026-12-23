@@ -1,12 +1,11 @@
 #requires -Version 7.2
-# Exercise a clean profile, a second install and local-edit protection without downloads.
+# Exercise clean install, reinstall, local edits and a known upgrade without downloads.
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $base = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
 $profileDir = Join-Path $base ('bgqa test-' + [guid]::NewGuid().ToString('N'))
-$null = [IO.Directory]::CreateDirectory($profileDir)
 $source = Split-Path -Parent $PSScriptRoot
 $target = Join-Path $profileDir '.agents/skills/background-qa'
 $pwsh = Join-Path $PSHOME 'pwsh.exe'
@@ -16,10 +15,62 @@ function Invoke-TestInstaller {
     if ($LASTEXITCODE) {throw ($log -join [Environment]::NewLine)}
     if (($log -join ' ') -notmatch 'Ready\.') { throw 'No installation receipt' }
 }
-try {
-    $env:USERPROFILE = $profileDir
+function Set-TestProfile([string]$Path) {
+    $null = [IO.Directory]::CreateDirectory($Path)
+    $env:USERPROFILE = $Path
     $childHome = & $pwsh -NoProfile -NonInteractive -Command 'Write-Output $HOME'
-    if ($childHome -ne $profileDir) {throw 'Could not isolate the test user profile.'}
+    if ($childHome -ne $Path) {throw 'Could not isolate the test user profile.'}
+}
+function Get-TestInventory([string]$Root) {
+    $items = Get-ChildItem -LiteralPath $Root -File -Recurse -Force | ForEach-Object {
+        [IO.Path]::GetRelativePath($Root, $_.FullName) + ' ' + (Get-FileHash -LiteralPath $_.FullName).Hash
+    }
+    ($items | Sort-Object) -join "`n"
+}
+function Assert-InstallRefused([string]$Root) {
+    $before = Get-TestInventory $Root
+    $log = & $pwsh -NoProfile -NonInteractive -File (Join-Path $source 'install.ps1') -SkillOnly 2>&1
+    if (!$LASTEXITCODE -or ($log -join ' ') -notmatch 'Unrecognized or modified' -or
+        (Get-TestInventory $Root) -cne $before) {throw 'Local edit protection failed.'}
+    # Do not leak an expected nonzero exit to the enclosing GitHub Actions step.
+    $global:LASTEXITCODE = 0
+}
+function Test-PriorUpgrade {
+    $tree = '9d47146cab36df885eb178d11e93b8a7a8d01e6e:skills/background-qa'
+    if (!(Test-Path -LiteralPath (Join-Path $source '.git')) -or !(Get-Command git.exe -ErrorAction SilentlyContinue)) {
+        Write-Host 'SKIP: upgrade fixture requires a local Git clone.'
+        return
+    }
+    git.exe -C $source cat-file -e $tree 2>$null
+    if ($LASTEXITCODE) {
+        Write-Host 'SKIP: upgrade fixture requires local history containing 9d47146.'
+        $global:LASTEXITCODE = 0
+        return
+    }
+    $zip = Join-Path $profileDir 'prior.zip'
+    git.exe -C $source archive --format=zip --output=$zip $tree
+    if ($LASTEXITCODE) {throw 'Could not export the prior skill.'}
+    $custom = Join-Path $profileDir 'custom'
+    Set-TestProfile $custom
+    $modified = Join-Path $custom '.agents/skills/background-qa'
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $modified)
+    Set-Content -LiteralPath (Join-Path $modified 'local.txt') -Value 'Keep this extra file.'
+    Assert-InstallRefused $modified
+    $user = Join-Path $profileDir 'upgrade'
+    Set-TestProfile $user
+    $installed = Join-Path $user '.agents/skills/background-qa'
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $installed)
+    $old = Get-TestInventory $installed
+    Invoke-TestInstaller
+    $backups = @(Get-ChildItem -LiteralPath (Join-Path $user '.background-qa-backups') -Directory)
+    if ($backups.Count -ne 1 -or (Get-TestInventory $backups[0].FullName) -cne $old -or
+        (Get-TestInventory $installed) -cne (Get-TestInventory (Join-Path $source 'skills/background-qa'))) {
+        throw 'Upgrade failed to preserve the earlier skill or install the current files.'
+    }
+    Write-Host 'PASS: custom files protected, upgrade from 9d47146 and full backup verification.'
+}
+try {
+    Set-TestProfile $profileDir
     Invoke-TestInstaller
     $doc = Join-Path $target 'SKILL.md'
     if (!(Test-Path -LiteralPath $doc) -or (Test-Path -LiteralPath (Join-Path $profileDir '.background-qa'))) {
@@ -27,14 +78,9 @@ try {
     }
     Invoke-TestInstaller
     Add-Content -LiteralPath $doc -Value 'Local edit for preservation test.'
-    $before = (Get-FileHash -LiteralPath $doc).Hash
-    $log = & $pwsh -NoProfile -NonInteractive -File (Join-Path $source 'install.ps1') -SkillOnly 2>&1
-    if (!$LASTEXITCODE -or ($log -join ' ') -notmatch 'Unrecognized or modified' -or
-        (Get-FileHash -LiteralPath $doc).Hash -ne $before) {throw 'Local edit protection failed.'}
-    # The last child must fail to protect the edit. Do not leak its expected
-    # nonzero exit code to an enclosing pwsh GitHub Actions step.
-    $global:LASTEXITCODE = 0
+    Assert-InstallRefused $target
     Write-Host 'PASS: clean installation, reinstall, local edit protection.'
+    Test-PriorUpgrade
 } finally {
     $env:USERPROFILE = $prior
     if ((Resolve-Path -LiteralPath $profileDir).ProviderPath -eq $profileDir -and

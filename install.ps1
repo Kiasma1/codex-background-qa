@@ -15,7 +15,10 @@ $src = Join-Path $PSScriptRoot 'skills/background-qa'
 $setup = Join-Path $src 'scripts/setup.ps1'
 if ($CheckOnly) { & $setup -CheckOnly; return }
 $target = [IO.Path]::GetFullPath((Join-Path $HOME '.agents/skills/background-qa'))
-$legacy = '84C665ED7A5FDD765E74AA55237F0A9B3099124DAF7A50709D7EAFA3F4FC3CCE'
+$legacy = @{
+    '84C665ED7A5FDD765E74AA55237F0A9B3099124DAF7A50709D7EAFA3F4FC3CCE' = 'preview'
+    '59E9733AE978E03AA55B90E74DD1377D52BDE6894C52250FA17CDA93F8598736' = '9d47146'
+}
 
 function Get-SkillDigest([string]$Root) {
     # Exact relative names and LF-normalized text. Never follow an existing link.
@@ -36,14 +39,14 @@ function Get-SkillDigest([string]$Root) {
     [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
 }
 
-# Only migrate an exact, unmodified preview build. Preserve the entire old tree.
+# Only migrate a known, unmodified build. Preserve the entire old tree.
 if (Test-Path -LiteralPath $target) {
     if ((Get-Item -LiteralPath $target -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
         throw "The installed skill is a link. Update its source instead: $target"
     }
     $digest = Get-SkillDigest $target
     if ($digest -ne (Get-SkillDigest $src)) {
-        if ($digest -ne $legacy) { throw "Unrecognized or modified skill. No files changed. Compare with $target" }
+        if (!$legacy.ContainsKey($digest)) { throw "Unrecognized or modified skill. No files changed. Compare with $target" }
         & $setup -CheckOnly
         $backupRoot = [IO.Path]::GetFullPath((Join-Path $HOME '.background-qa-backups'))
         $null = [IO.Directory]::CreateDirectory($backupRoot)
@@ -52,12 +55,12 @@ if (Test-Path -LiteralPath $target) {
                 throw "Linked directory detected: $part. No migration attempted."
             }
         }
-        $backup = Join-Path $backupRoot ('preview-' + [guid]::NewGuid().ToString('N'))
+        $backup = Join-Path $backupRoot ($legacy[$digest] + '-' + [guid]::NewGuid().ToString('N'))
         if ((Resolve-Path -LiteralPath $target).ProviderPath -ne $target -or
             [IO.Path]::GetDirectoryName($backup) -ne $backupRoot -or
-            (Get-SkillDigest $target) -ne $legacy) {throw 'Migration path or files changed.'}
+            (Get-SkillDigest $target) -ne $digest) {throw 'Migration path or files changed.'}
         [IO.Directory]::Move($target,$backup)
-        Write-Host "Preview backed up to $backup"
+        Write-Host "Previous skill backed up to $backup"
     }
 }
 try {

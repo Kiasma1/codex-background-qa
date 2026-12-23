@@ -48,7 +48,7 @@ git clone --depth 1 https://github.com/Kiasma1/codex-background-qa.git && pwsh -
 | --- | --- |
 | `$HOME\.agents\skills\background-qa` | Codex 用户级技能，跨项目复用 |
 | `$HOME\.background-qa` | npm 依赖、校验过 SHA-256 的工作区程序、专用 Chrome for Testing |
-| `$HOME\.background-qa-backups` | 仅在迁移已识别的未修改预览版时保留原版本 |
+| `$HOME\.background-qa-backups` | 升级已识别的未修改旧版时，完整保留原技能目录 |
 
 安装器先运行离线自检，再注册技能和准备运行环境。依赖使用[随附锁文件](skills/background-qa/scripts/package-lock.json)，禁用 npm 安装脚本。不会启动被测桌面应用、配置 Claude、调用模型或更改项目文件。
 
@@ -68,6 +68,12 @@ pwsh -NoProfile -File .\install.ps1
 [查看安装入口](install.ps1) · [查看依赖安装脚本](skills/background-qa/scripts/setup.ps1)
 
 </details>
+
+### 可选的 Kiri 独立桌面
+
+如果需要在 Linux 图形桌面上操作 Chromium，按 [kiri-desktop](https://github.com/Kiasma1/kiri-desktop) 的说明单独安装并配置测试环境。将两个技能放在同一个用户级技能目录下。默认安装不会下载 Kiri 或 AIO，普通网页测试仍优先使用无头浏览器。
+
+> `$background-qa` 用 `$kiri-desktop` 在已授权的测试站下载一份样例报表，核对文件内容，确认没有误用上次下载的文件。保持我的前台不变。
 
 ## 无打扰式智能体开发
 
@@ -121,6 +127,7 @@ node .\tests\web-smoke.mjs
 | --- | --- | --- |
 | 项目原生测试 | CLI、API、导出、文件回读、离屏渲染 | 默认优先。其他平台复用项目已有的测试入口 |
 | [agent-browser 0.45.1](skills/background-qa/references/web.md) | 页面交互、状态持久化、窄屏、页面错误 | 独立无头会话。默认只允许本机开发地址，不复用个人标签页或登录状态 |
+| [Kiri + AIO](skills/background-qa/references/web.md#容器网络条件) | Linux 图形交互、独立 Chromium 窗口与下载 | 可选。容器的 `localhost` 指向容器自身。需单独核对网络授权和隔离条件 |
 | [agent-workspace-windows 0.3.0](skills/background-qa/references/windows.md) | 可信 Windows 测试构建的窗口输入和截图 | 必须确认可独立运行。绑定 EXE、进程和窗口，禁用前台镜像和软件渲染开关 |
 | [Midscene.js 1.21.2](skills/background-qa/references/vision.md) | 隐藏窗口内的视觉定位和画面断言 | 默认关闭。只有明确授权本次截图与任务发送给指定模型后才启用 |
 

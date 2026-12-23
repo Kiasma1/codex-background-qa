@@ -33,7 +33,7 @@ git clone --depth 1 https://github.com/Kiasma1/codex-background-qa.git && pwsh -
 
 The installer runs offline checks and registers the skill at `$HOME\.agents\skills\background-qa` for this user. It uses `$HOME\.background-qa` for npm dependencies, the verified Windows workspace executable and a dedicated Chrome for Testing. It skips npm lifecycle scripts and checks the workspace binary against a pinned SHA-256 digest.
 
-The installer backs up an exact, unmodified preview build to `$HOME\.background-qa-backups` before migrating it. A modified or unknown skill is left in place. From the extracted repository, use one of these commands to check, install offline or retry an interrupted download.
+The installer backs up a recognized, unmodified older version to `$HOME\.background-qa-backups` before upgrading it. A modified or unknown skill is left in place. From the extracted repository, use one of these commands to check, install offline or retry an interrupted download.
 
 ```powershell
 # Validate files and run offline tests
@@ -45,6 +45,12 @@ pwsh -NoProfile -File .\install.ps1 -SkillOnly
 # Install or resume setup
 pwsh -NoProfile -File .\install.ps1
 ```
+
+### Optional Kiri desktop
+
+For Chromium tasks that need a Linux desktop, follow the [kiri-desktop instructions](https://github.com/Kiasma1/kiri-desktop) to set up a dedicated test environment. Install both skills under the same user-level skills directory. Background QA skips Kiri and AIO during installation and still prefers headless checks for routine web tests.
+
+> `$background-qa` Use `$kiri-desktop` to download a sample report from the approved test site. Verify the contents of the new file and rule out a stale download. Leave my desktop alone.
 
 ## Non-Intrusive Agentic Development
 
@@ -82,6 +88,7 @@ A report separates reproduced defects, observations that need confirmation and b
 | --- | --- | --- |
 | Native project tests | CLIs, APIs, file readback, offscreen output | Prefer existing, trusted test entry points |
 | [agent-browser 0.45.1](https://github.com/vercel-labs/agent-browser) | Web interaction and visual evidence | New headless session with a dedicated browser. Localhost or 127.0.0.1 by default |
+| [Kiri + AIO](https://github.com/Kiasma1/kiri-desktop) | Linux GUI interactions, Chromium windows and downloads | Optional. Localhost refers to the container. Check allowed destinations and isolation separately |
 | [agent-workspace-windows 0.3.0](https://github.com/agent-sh/agent-workspace-windows) | Classic Windows test builds | Requires a trusted independent instance. Binds actions to one process and window. No viewer |
 | [Midscene.js 1.21.2](https://github.com/web-infra-dev/midscene) | Optional visual actions and assertions in a hidden window | Off until you approve sending the test screenshots and task to the configured model for that run |
 
