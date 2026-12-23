@@ -1,0 +1,12 @@
+node_modules/
+.background-qa/
+qa-evidence/
+midscene_run/
+.env
+.env.*
+*.log
+*.part
+*.exe
+*.zip
+.DS_Store
+Thumbs.db

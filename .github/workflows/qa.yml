@@ -1,0 +1,31 @@
+name: Windows QA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Offline guard checks
+        run: ./install.ps1 -CheckOnly
+      - name: Exercise a clean profile and local edits
+        run: ./tests/install.ps1
+      - name: Install pinned tools and Chrome for Testing
+        run: ./install.ps1
+      - name: Save and reload a note on loopback
+        run: node tests/web-smoke.mjs
