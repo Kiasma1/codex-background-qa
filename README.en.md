@@ -12,7 +12,7 @@
 <p align="center"><strong>Give Codex a user journey to test while you keep working.</strong></p>
 
 <p align="center">
-  <a href="#install">Install</a>　·　<a href="#first-run">First run</a>　·　<a href="#non-intrusive-agentic-development">Vision</a>　·　<a href="#boundaries">Boundaries</a>　·　<a href="README.md">简体中文</a>
+  <a href="#install">Install</a>　·　<a href="#non-intrusive-agentic-development">Vision</a>　·　<a href="#first-run">First run</a>　·　<a href="#boundaries">Boundaries</a>　·　<a href="README.md">简体中文</a>
 </p>
 
 ---
@@ -52,24 +52,9 @@ pwsh -NoProfile -File .\install.ps1
 
 That’s the workflow we want to build. **Background QA is the testing part.** It follows user journeys, reproduces failures and collects evidence. Coding, builds, fixes and delivery belong to the wider workflow.
 
-```mermaid
-flowchart TD
-    A["Non-Intrusive Agentic Development"] --> B["Coding"]
-    A --> C["Builds"]
-    A --> D["App automation"]
-    A --> E["Quality assurance"]
-    A --> F["Fixes and delivery"]
+![How Codex Background QA fits into Non-Intrusive Agentic Development](docs/workflow.en.svg)
 
-    D --> G["CLI / API / MCP"]
-    D --> H["Isolated desktop"]
-
-    E --> I["Codex Background QA"]
-    I --> J["agent-browser"]
-    I --> K["Midscene.js"]
-    I --> L["agent-workspace-windows"]
-
-    style I fill:#087f6b,color:#fff,stroke:#2dd4bf
-```
+[View SVG](docs/workflow.en.svg) · [Mermaid source](docs/workflow.en.mmd)
 
 Suppose you’re editing a document while Codex checks whether exporting twice overwrites an existing file. It can run the export command twice on a disposable sample, compare the file contents and inspect both exit codes. Your editor stays untouched. Checking whether the **Cancel** button on the overwrite dialog works requires a separate test window. If Codex can’t isolate one, it reports that check as unverified.
 

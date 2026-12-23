@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="442" viewBox="0 0 1120 442" role="img" aria-labelledby="title summary" xml:lang="en">
+  <title id="title">Non-Intrusive Agentic Development</title>
+  <desc id="summary">Coding, builds, app automation, quality assurance, fixes and delivery. App automation uses CLI, API, MCP and isolated desktops. Codex Background QA uses agent-browser, Midscene.js and agent-workspace-windows.</desc>
+  <defs>
+    <marker id="arr" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M2 1.5 7 5 2 8.5" fill="none" stroke="#849398" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      rect { fill:#f3f5f6; stroke:#d8dfe2; stroke-width:1.4 }
+      text { font:500 20px 'Segoe UI','Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif; fill:#1b2730; text-anchor:middle }
+      .root text { font-size:22px; font-weight:700 }
+      .qa rect { fill:#087f6b; stroke:#2dd4bf }
+      .qa text { fill:#fff; font-weight:700 }
+      @media (prefers-color-scheme:dark) {
+        rect { fill:#1e2a33; stroke:#40515c }
+        text { fill:#edf2f4 }
+      }
+    </style>
+  </defs>
+  <g fill="none" stroke="#849398" stroke-width="1.6" marker-end="url(#arr)">
+    <path d="M522 74V83 Q522 93 512 93 H122 Q112 93 112 103 V124"/>
+    <path d="M541 74V94 Q541 104 531 104 H346 Q336 104 336 114 V124"/>
+    <path d="M560 74 V124"/>
+    <path d="M579 74V94 Q579 104 589 104 H774 Q784 104 784 114 V124"/>
+    <path d="M598 74V83 Q598 93 608 93 H998 Q1008 93 1008 103 V124"/>
+    <path d="M548 194V209 Q548 219 538 219 H380 Q370 219 370 229 V242"/>
+    <path d="M578 194 V242"/>
+    <path d="M784 194V211 Q784 221 794 221 H826 Q836 221 836 231 V242"/>
+    <path d="M798 312V321 Q798 331 788 331 H466 Q456 331 456 341 V360"/>
+    <path d="M817 312V332 Q817 342 807 342 H673 Q663 342 663 352 V360"/>
+    <path d="M855 312V332 Q855 342 865 342 H938 Q948 342 948 352 V360"/>
+  </g>
+  <g class="root"><rect x="342" y="10" width="436" height="64" rx="16"/><text x="560" y="49">Non-Intrusive Agentic Development</text></g>
+  <g><rect x="16" y="130" width="192" height="64" rx="16"/><text x="112" y="169">Coding</text></g>
+  <g><rect x="240" y="130" width="192" height="64" rx="16"/><text x="336" y="169">Builds</text></g>
+  <g><rect x="458" y="130" width="204" height="64" rx="16"/><text x="560" y="169">App automation</text></g>
+  <g><rect x="685" y="130" width="198" height="64" rx="16"/><text x="784" y="169">Quality assurance</text></g>
+  <g><rect x="906" y="130" width="204" height="64" rx="16"/><text x="1008" y="169">Fixes and delivery</text></g>
+  <g><rect x="266" y="248" width="208" height="64" rx="16"/><text x="370" y="287">CLI / API / MCP</text></g>
+  <g><rect x="494" y="248" width="168" height="64" rx="16"/><text x="578" y="287">Isolated desktop</text></g>
+  <g class="qa"><rect x="693" y="248" width="286" height="64" rx="16"/><text x="836" y="287">Codex Background QA</text></g>
+  <g><rect x="361" y="366" width="190" height="64" rx="16"/><text x="456" y="405">agent-browser</text></g>
+  <g><rect x="575" y="366" width="176" height="64" rx="16"/><text x="663" y="405">Midscene.js</text></g>
+  <g><rect x="794" y="366" width="308" height="64" rx="16"/><text x="948" y="405">agent-workspace-windows</text></g>
+</svg>

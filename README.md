@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#安装">一键安装</a>　·　<a href="#第一次测试">第一次测试</a>　·　<a href="#无打扰式智能体开发">开发愿景</a>　·　<a href="#运行边界">运行边界</a>　·　<a href="#常见问题">常见问题</a>　·　<a href="README.en.md">English</a>
+  <a href="#安装">一键安装</a>　·　<a href="#无打扰式智能体开发">开发愿景</a>　·　<a href="#第一次测试">第一次测试</a>　·　<a href="#运行边界">运行边界</a>　·　<a href="#常见问题">常见问题</a>　·　<a href="README.en.md">English</a>
 </p>
 
 ---
@@ -77,24 +77,9 @@ pwsh -NoProfile -File .\install.ps1
 
 这是我们想要的开发体验。**Background QA 是其中的质量测试模块。** 它负责模拟用户、复现问题和收集证据。图里的编码、构建、修复与交付属于更大的工作流。
 
-```mermaid
-flowchart TD
-    A["无打扰式 AI 开发工作流"] --> B["后台编码"]
-    A --> C["后台构建"]
-    A --> D["后台软件操作"]
-    A --> E["后台质量测试"]
-    A --> F["后台修复与交付"]
+![无打扰式 AI 开发工作流及 Codex Background QA 在其中的位置](docs/workflow.zh.svg)
 
-    D --> G["CLI / API / MCP"]
-    D --> H["隔离桌面"]
-
-    E --> I["Codex Background QA"]
-    I --> J["agent-browser"]
-    I --> K["Midscene.js"]
-    I --> L["agent-workspace-windows"]
-
-    style I fill:#087f6b,color:#fff,stroke:#2dd4bf
-```
+[查看矢量图](docs/workflow.zh.svg) · [Mermaid 源码](docs/workflow.zh.mmd)
 
 比如，你正在编辑一份文稿，Codex 需要验证「同名导出会不会覆盖旧文件」。它可以用临时样本连续导出两次，比较文件内容和退出码，全程不用碰你的编辑器。若还要验证「覆盖提示框能不能取消」，就需要在独立测试窗口里操作。无法隔离时，报告会把这项列为未验证。
 
