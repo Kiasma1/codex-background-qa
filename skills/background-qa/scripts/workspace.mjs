@@ -92,7 +92,7 @@ export function openWorkspaceClient(exe, permissions, cwd) {
 }
 
 // Keep the user's live pause state intact. The server is never asked to resume.
-export async function inWorkspace(client, id, app, workdir, use, signal) {
+export async function inWorkspace(client, id, app, workdir, use, signal, typex) {
   const desktop='agentws-'+id, invoke=(name,p={})=>client.call(name,{id,...p});
   let owned=false, pid;
   async function active() {
@@ -120,19 +120,41 @@ export async function inWorkspace(client, id, app, workdir, use, signal) {
     verifyDesktop(initial);
     requireState(initial.apps.length===0 && initial.windows.length===0,'Workspace not empty');
     await active();
+    const env=['HOME','USERPROFILE','APPDATA','LOCALAPPDATA','TMP','TEMP'].map(name=>({name,value:workdir}));
+    if (typex) {
+      requireState(/\\TypeX\.exe$/i.test(app.exe), 'Expected an isolated TypeX test');
+      env.push({name:'TYPEX_DATA_DIR',value:join(workdir,'profile')});
+    }
     const launch=await invoke('workspace_launch_app',{command:app.exe,args:app.args,
-      cwd:workdir,software_render:false,wait_window_ms:10000,env:['HOME','USERPROFILE','APPDATA','LOCALAPPDATA','TMP','TEMP']
-      .map(name=>({name,value:workdir}))});
+      cwd:workdir,software_render:false,wait_window_ms:10000,env});
     pid=launch.app.pid;
-    const window_id=launch.window?.window_id;
-    requireState(Number.isInteger(pid) && pid>0 && Number.isSafeInteger(window_id) && window_id!==0 &&
-      launch.window.pid===pid,'No first-party window; cannot control a redirected instance');
+    requireState(Number.isInteger(pid) && pid>0 && launch.window?.pid===pid,
+      'No first-party window; cannot control a redirected instance');
+    let window_id=launch.window.window_id;
+    if (typex) {
+      // The first Winit window can be a 16x16 event target. Await the unique named document.
+      window_id=undefined;
+      let last;
+      for(let i=0;i<40;i++) {
+        await active();
+        const s=await invoke('workspace_status');
+        verifyDesktop(s);
+        requireState(s.apps.length===1 && s.apps[0].pid===pid && s.apps[0].running,'Lost test app');
+        const w=typex.pick(s.windows,pid);
+        if(w && w.window_id===last?.window_id && w.width===last.width && w.height===last.height) {
+          window_id=w.window_id; break;
+        }
+        last=w;
+        await new Promise(resolve=>setTimeout(resolve,200));
+      }
+    }
+    requireState(Number.isSafeInteger(window_id) && window_id>0,'No stable application window');
     const target={window_id,pid};
     async function guard() {
       await active();
       const status=await invoke('workspace_status');
       verifyDesktop(status);
-      const w=status.windows[0];
+      const w=typex ? typex.pick(status.windows,pid) : status.windows[0];
       requireState(status.apps.length===1 && status.apps[0].pid===pid && status.apps[0].running &&
         w?.pid===pid && w.window_id===window_id && w.visible && !w.minimized &&
         w.width>0 && w.height>0 && w.width*w.height<=16000000,'Window changed, hidden, oversized or not owned');

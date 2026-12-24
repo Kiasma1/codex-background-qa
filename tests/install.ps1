@@ -35,28 +35,28 @@ function Assert-InstallRefused([string]$Root) {
     # Do not leak an expected nonzero exit to the enclosing GitHub Actions step.
     $global:LASTEXITCODE = 0
 }
-function Test-PriorUpgrade {
-    $tree = '9d47146cab36df885eb178d11e93b8a7a8d01e6e:skills/background-qa'
+function Test-PriorUpgrade([string]$Commit) {
+    $tree = "${Commit}:skills/background-qa"
     if (!(Test-Path -LiteralPath (Join-Path $source '.git')) -or !(Get-Command git.exe -ErrorAction SilentlyContinue)) {
         Write-Host 'SKIP: upgrade fixture requires a local Git clone.'
         return
     }
     git.exe -C $source cat-file -e $tree 2>$null
     if ($LASTEXITCODE) {
-        Write-Host 'SKIP: upgrade fixture requires local history containing 9d47146.'
+        Write-Host "SKIP: upgrade fixture requires local history containing $Commit."
         $global:LASTEXITCODE = 0
         return
     }
-    $zip = Join-Path $profileDir 'prior.zip'
+    $zip = Join-Path $profileDir "$Commit.zip"
     git.exe -C $source archive --format=zip --output=$zip $tree
     if ($LASTEXITCODE) {throw 'Could not export the prior skill.'}
-    $custom = Join-Path $profileDir 'custom'
+    $custom = Join-Path $profileDir "custom-$Commit"
     Set-TestProfile $custom
     $modified = Join-Path $custom '.agents/skills/background-qa'
     [IO.Compression.ZipFile]::ExtractToDirectory($zip, $modified)
     Set-Content -LiteralPath (Join-Path $modified 'local.txt') -Value 'Keep this extra file.'
     Assert-InstallRefused $modified
-    $user = Join-Path $profileDir 'upgrade'
+    $user = Join-Path $profileDir "upgrade-$Commit"
     Set-TestProfile $user
     $installed = Join-Path $user '.agents/skills/background-qa'
     [IO.Compression.ZipFile]::ExtractToDirectory($zip, $installed)
@@ -67,7 +67,7 @@ function Test-PriorUpgrade {
         (Get-TestInventory $installed) -cne (Get-TestInventory (Join-Path $source 'skills/background-qa'))) {
         throw 'Upgrade failed to preserve the earlier skill or install the current files.'
     }
-    Write-Host 'PASS: custom files protected, upgrade from 9d47146 and full backup verification.'
+    Write-Host "PASS: custom files protected, upgrade from $Commit and full backup verification."
 }
 try {
     Set-TestProfile $profileDir
@@ -80,7 +80,8 @@ try {
     Add-Content -LiteralPath $doc -Value 'Local edit for preservation test.'
     Assert-InstallRefused $target
     Write-Host 'PASS: clean installation, reinstall, local edit protection.'
-    Test-PriorUpgrade
+    Test-PriorUpgrade '9d47146cab36df885eb178d11e93b8a7a8d01e6e'
+    Test-PriorUpgrade '0d99cd2d46b8170c39778daeb2c64b186e210fc1'
 } finally {
     $env:USERPROFILE = $prior
     if ((Resolve-Path -LiteralPath $profileDir).ProviderPath -eq $profileDir -and

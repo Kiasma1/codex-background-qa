@@ -11,7 +11,8 @@ $exeName = 'agent-workspace-windows.exe'
 $hash = 'B440AA2344081D768AC0576DF506E882475BA33566496C35CE8BA18A35DE246E'
 $files = @('SKILL.md','agents/openai.yaml','references/web.md','references/windows.md',
   'references/vision.md','references/windows-review.md','scripts/setup.ps1','scripts/selftest.mjs',
-  'scripts/web.mjs','scripts/workspace.mjs','scripts/windows.mjs','scripts/vision.mjs','scripts/package-lock.json')
+  'scripts/web.mjs','scripts/workspace.mjs','scripts/windows.mjs','scripts/vision.mjs','scripts/package-lock.json',
+  'scripts/typex.mjs','scripts/typex_input.py')
 function Confirm-SkillFiles([string]$dir) {
   foreach ($file in $files) {
     $from = Join-Path $src $file

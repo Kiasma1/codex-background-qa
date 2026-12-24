@@ -6,6 +6,7 @@ import { mkdtemp, readdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { writeFileSync } from 'node:fs';
 import { checkUrl, host, parsePlan, explore, privateEnv } from './web.mjs';
 import { tmpdir } from 'node:os';
+import { checkPlan, pickDocument } from './typex.mjs';
 import { drive, validate } from './windows.mjs';
 import { inWorkspace, openWorkspaceClient } from './workspace.mjs';
 import { runVision } from './vision.mjs';
@@ -186,3 +187,26 @@ for(const name of ['unrestricted','paused','reused','foreground','wrongPid','bla
     } finally {await rm(fixture,{recursive:true,force:true});}
   });
 }
+
+test('TypeX: single well-formed text only, explicit isolation, no user files',()=>{
+  const base={...app(),exe:'D:\\qa\\TypeX.exe',steps:[['type','长段落𠮷']]};
+  assert.equal(checkPlan(base,flags),base);
+  assert.throws(()=>checkPlan(base,[]));
+  for (const change of [{exe},{args:['D:\\test.md']},{steps:[]},{steps:[['key','end']]},
+     {steps:[...base.steps,...base.steps]},...['','中文\n','\u007f','\udc00','\ue000','𠮷'.repeat(251)]
+       .map(t=>({steps:[['type',t]]}))]) assert.throws(()=>checkPlan({...base,...change},flags));
+  assert(checkPlan({...base,steps:[['type','𠮷'.repeat(250)]]},flags));
+});
+
+test('TypeX: reject ambiguous windows and ignore only known helpers',()=>{
+  const name='QA-fixture.md';
+  const main={...win,width:800,height:700,class:'Window Class',title:name+' - TypeX'};
+  const helper={...win,class:'Winit Thread Event Target',title:'',window_id:3};
+  const pick=list=>pickDocument(list,500,name);
+  assert.equal(pick([helper]),undefined);
+  assert.equal(pick([helper,main]),main);
+  assert.equal(pick([{...main,title:'other.md - TypeX'}]),undefined);
+  assert.equal(pick([{...main,title:name+' • - TypeX'}]).window_id,100);
+  for(const extra of [{class:'#32770'}, {window_id:9}, {pid:99}, {minimized:true},
+    {class:helper.class}, {width:18000}]) assert.throws(()=>pick([main,{...main,...extra}]));
+});

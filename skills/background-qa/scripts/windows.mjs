@@ -98,11 +98,7 @@ export async function verifiedServer() {
   return exe;
 }
 
-async function main([file,...flags]) {
-  if (file==='doctor') { await verifiedServer(); console.log('Verified workspace v0.3.0 digest only'); return; }
-  ok(file && (await stat(file)).size<65536,'Use windows.mjs plan.json --isolated-app [--allow-model]');
-  const plan=validate(JSON.parse((await readFile(file,'utf8')).replace(/^\uFEFF/,'')),flags);
-  const exe=await verifiedServer();
+export async function verifiedBuild(plan,exe) {
   const resolved=await realpath(plan.exe);
   ok(resolved.toLowerCase()===plan.exe.toLowerCase() && (await digest(resolved))===plan.sha256.toLowerCase(),
     'Test path or build hash changed');
@@ -113,6 +109,15 @@ async function main([file,...flags]) {
     env:{...env,BGQA_TARGET_NAME:basename(resolved,'.exe').replace(/\.exe$/i,'')},cwd:dirname(exe),
     timeout:10000,windowsHide:true,encoding:'utf8'}).trim();
   ok(busy==='0','Existing process or unable to confirm a fresh app instance');
+  return resolved;
+}
+
+async function main([file,...flags]) {
+  if (file==='doctor') { await verifiedServer(); console.log('Verified workspace v0.3.0 digest only'); return; }
+  ok(file && (await stat(file)).size<65536,'Use windows.mjs plan.json --isolated-app [--allow-model]');
+  const plan=validate(JSON.parse((await readFile(file,'utf8')).replace(/^\uFEFF/,'')),flags);
+  const exe=await verifiedServer();
+  const resolved=await verifiedBuild(plan,exe);
   const id='qa-'+randomUUID().replaceAll('-','');
   const out=await mkdtemp(join(tmpdir(),'bgqa-win-')), workdir=join(out,'fixture');
   await mkdir(workdir);

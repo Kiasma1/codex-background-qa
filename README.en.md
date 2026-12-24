@@ -90,6 +90,7 @@ A report separates reproduced defects, observations that need confirmation and b
 | [agent-browser 0.45.1](https://github.com/vercel-labs/agent-browser) | Web interaction and visual evidence | New headless session with a dedicated browser. Localhost or 127.0.0.1 by default |
 | [Kiri + AIO](https://github.com/Kiasma1/kiri-desktop) | Linux GUI interactions, Chromium windows and downloads | Optional. Localhost refers to the container. Check allowed destinations and isolation separately |
 | [agent-workspace-windows 0.3.0](https://github.com/agent-sh/agent-workspace-windows) | Classic Windows test builds | Requires a trusted independent instance. Binds actions to one process and window. No viewer |
+| [TypeX test](skills/background-qa/references/windows.md#typex-整段输入与重开) | Checks synthetic text against the draft, saved file, version history and reopened document | Optional. Supply a trusted test build, Node.js 24 and Python 3.12. Test IME candidate selection separately |
 | [Midscene.js 1.21.2](https://github.com/web-infra-dev/midscene) | Optional visual actions and assertions in a hidden window | Off until you approve sending the test screenshots and task to the configured model for that run |
 
 > [!IMPORTANT]

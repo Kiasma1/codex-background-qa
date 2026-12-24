@@ -129,6 +129,7 @@ node .\tests\web-smoke.mjs
 | [agent-browser 0.45.1](skills/background-qa/references/web.md) | 页面交互、状态持久化、窄屏、页面错误 | 独立无头会话。默认只允许本机开发地址，不复用个人标签页或登录状态 |
 | [Kiri + AIO](skills/background-qa/references/web.md#容器网络条件) | Linux 图形交互、独立 Chromium 窗口与下载 | 可选。容器的 `localhost` 指向容器自身。需单独核对网络授权和隔离条件 |
 | [agent-workspace-windows 0.3.0](skills/background-qa/references/windows.md) | 可信 Windows 测试构建的窗口输入和截图 | 必须确认可独立运行。绑定 EXE、进程和窗口，禁用前台镜像和软件渲染开关 |
+| [TypeX 专用测试](skills/background-qa/references/windows.md#typex-整段输入与重开) | 输入合成文本，核对草稿、保存内容、历史版本和重开结果 | 可选。需自行提供可信测试构建、Node.js 24 和 Python 3.12。真实输入法选词需另验 |
 | [Midscene.js 1.21.2](skills/background-qa/references/vision.md) | 隐藏窗口内的视觉定位和画面断言 | 默认关闭。只有明确授权本次截图与任务发送给指定模型后才启用 |
 
 > [!IMPORTANT]
