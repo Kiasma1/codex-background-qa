@@ -1,12 +1,12 @@
-import {join,resolve,relative,sep} from 'node:path';
 import {homedir} from 'node:os';
+import {join,resolve,relative,sep} from 'node:path';
 import {parseArgs} from 'node:util';
 import {existsSync,readFileSync,renameSync,realpathSync,mkdirSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
 import {projection,lifecycle} from './qa-session.mjs';
-import {catalog,configured,projectKey,digest,ingest,inspectStore,json,plain,review,assert,files,publish} from './knowledge.mjs';
-const help='knowledge-cli.mjs init <NEW local folder> | begin <folder> --build <revision> [--tags ime,search] | finish <session> <checks.json or -> | pending | audit <session or run.json> | retry <session> | check | stats | queue | locate <run.json> | index | search <term> | plan <folder> [--tags ime,search] [--exclude network] [--mode quick|standard|full] [--changed name] [--drivers] | ingest <run.json> | review <decision.json> | verify <project> | backup | restore <snapshot.json> <NEW folder> [--root absolute-dir]';
+import {folders,backup,syncKnowledge,configureBackup,catalog,configured,projectKey,digest,ingest,inspectStore,json,plain,review,assert,publish} from './knowledge.mjs';
+const help='knowledge-cli.mjs init <NEW local folder> | backup-enable OWNER/REPO | backup-disable | begin <folder> --build <revision> [--tags ime,search] | finish <session> <checks.json or -> | pending | audit <session or run.json> | retry <session> | check | stats | queue | locate <run.json> | index | search <term> | plan <folder> [--tags ime,search] [--exclude network] [--mode quick|standard|full] [--changed name] [--drivers] | ingest <run.json> | review <decision.json> | verify <project> | backup | sync | sync-status | restore <snapshot.json> <NEW folder> [--root absolute-dir]';
 function index(root,db,q){
   const {DatabaseSync}=createRequire(import.meta.url)('node:sqlite');
   const dir=plain(join(root,'index'),true);
@@ -70,7 +70,6 @@ function verify(folder,db,root){
   }
   return {links:ids.length,pending:local.pending.length,files:Object.keys(local.files).length};
 }
-const folders=['schemas','patterns','candidates','evidence','usage','fixtures'];
 function init(folder){
   assert(folder,'Choose a new local folder for the knowledge store');
   const root=resolve(folder), runtime=join(homedir(),'.background-qa');
@@ -94,15 +93,6 @@ function init(folder){
   assert(publish(config,{schema:1,root}),'A knowledge store is already configured');
   return {root,...result};
 }
-function backup(root){
-  const content=[];
-  for(const sub of folders)for(const file of files(join(root,sub)))content.push([relative(root,file).split(sep).join('/'),json(file)]);
-  const receipt=digest(JSON.stringify(content)), path=join(plain(join(root,'archive'),true),receipt+'.json');
-  const created=publish(path,{receipt,content});
-  const verify=json(path);
-  assert(verify.receipt===receipt && digest(JSON.stringify(verify.content))===receipt,'Damaged snapshot');
-  return {created,path,receipt};
-}
 function restore(file,target){
   const {receipt,content}=json(file);
   assert(receipt===digest(JSON.stringify(content)),'Snapshot checksum');
@@ -124,6 +114,13 @@ function main(){
   }});
   if(!cmd||v.help)return help;
   if(cmd==='init')return init(arg);
+  if(cmd==='backup-enable'||cmd==='backup-disable'){
+    assert(!dest && !Object.keys(v).length && (cmd==='backup-enable'||!arg),'Use the configured user store only');
+    const result=configureBackup(cmd==='backup-enable'?arg:false);
+    if(result.status==='pending')process.exitCode=2;
+    return result;
+  }
+  if(cmd==='sync-status'&&!existsSync(join(homedir(),'.background-qa','knowledge-backup.json')))return {status:'disabled'};
   if(cmd==='restore')return restore(arg,dest);
   const session=['begin','finish','retry','pending','audit'].includes(cmd);
   let root;
@@ -136,6 +133,11 @@ function main(){
   }
   assert(root,'No local knowledge store configured');
   const db=catalog(root);
+  if(cmd==='sync'||cmd==='sync-status'){
+    const status=syncKnowledge(root,cmd==='sync'?'verify':'status');
+    if(!['synced','unchanged'].includes(status.status)&&!(cmd==='sync-status'&&status.status==='disabled'))process.exitCode=2;
+    return status;
+  }
   if(cmd==='plan')return projection(arg,db,v);
   if(cmd==='verify')return verify(arg,db,root);
   if(cmd==='index')return index(root,db);
@@ -156,7 +158,7 @@ function main(){
     const input=json(arg);backup(root);
     const result=review(root,input);
     if(result.action==='promote')index(root,catalog(root));
-    return result;
+    return {...result,backup:syncKnowledge(root)};
   }
   const {queue,stats,...summary}=inspectStore(root,db);
   if(cmd==='check')return summary;

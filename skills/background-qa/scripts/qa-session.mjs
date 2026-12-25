@@ -104,7 +104,7 @@ function seal(session,root,file){
     JSON.stringify(begin.plan)===JSON.stringify(run.plan.knowledge),'Receipt does not match session');
   assert(root,'Knowledge unavailable. Receipt retained. Retry this session after recovery.');
   const result=ingest(root,run);
-  const summary={session,...usageAudit(root,run),added:result.added,duplicate:result.duplicate};
+  const summary={session,...usageAudit(root,run),added:result.added,duplicate:result.duplicate,backup:result.backup};
   if(summary.collection==='recorded')publish(key(session,'closed'),{receipt:result.key,ok:summary.ok});
   return summary;
 }

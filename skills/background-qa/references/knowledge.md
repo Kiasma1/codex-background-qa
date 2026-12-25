@@ -52,6 +52,33 @@ node $cli pending
 
 报告检索版本、命中条数、实际采用、跨项目采用、未测建议、新增候选、受阻和未完成原因。实际采用只表明有相应用例的执行证据。用 queue 查看待核实项。已知问题先核对是否同因，再用 review 关联或排除误报。新场景核对真实复现、预期、影响和脱敏后才可升级。核对新旧失败与通过的完整证据再提高等级。
 
+## GitHub 私有备份
+
+默认仅在本机工作。用户明确指定目标后，用用户账号登录 GitHub CLI。先检查知识库中的文字及私库访问范围。用户选择开启后，在已初始化本机库的环境运行 `node $cli backup-enable OWNER/REPO`。只接受 GitHub.com 上可写的专用私库。全空的仓库先创建通用 README，再次核验后上传快照。只有 README、LICENSE、.gitignore 或 .gitattributes 的仓库可以直接初始化。已有备份须能与本地数据核对。
+
+绑定信息保存在用户目录的 `.background-qa/knowledge-backup.json`，依据仓库和默认分支的标识确认目标。`knowledge-backup-state.json` 只保存已核对的摘要和提交信息。认证由 GitHub CLI 提供。新建、切换目标及恢复后重新绑定均需用户明确指定。更换目标时先运行 `node $cli backup-disable`，这会停用上传并保留两边的历史。
+
+每次成功入库，包括 `finish`、`retry`、`ingest`、已接入项目的回归和 `review`，都会检查完整快照。核对 `backup.status`，在报告中将本地验收与备份结果分列。
+
+| 状态 | 处理 |
+| --- | --- |
+| `disabled`、`out-of-scope` | 未开启，或本次操作针对其他目录。继续本地 QA |
+| `synced`、`unchanged` | 远端提交已回读，或同一份快照已确认 |
+| `pending` | 本地结果保留。记录原因，核对后重试 |
+
+`node $cli sync-status` 只核对本地状态。`node $cli sync` 主动联网核对并补传。首次绑定失败时修正原因后重新执行 `backup-enable`。已启用时，下次入库会重试。遇到身份或数据冲突时保留两边记录，核对私有状态、仓库及分支、最新快照和本机原库。
+
+从私库恢复时，在已下载的仓库根目录读取 `LATEST`。恢复到尚不存在的新目录。
+
+~~~powershell
+$id = (Get-Content -LiteralPath ./LATEST -Raw).Trim()
+if ($id -notmatch '^[0-9a-f]{64}$') { throw 'Invalid snapshot ID' }
+$dest = Join-Path $HOME ('qa-restore-' + $id.Substring(0,12))
+node $cli restore "./archive/$id.json" $dest
+if ($LASTEXITCODE) { throw 'Restore failed' }
+node $cli check --root $dest
+~~~
+
 ## 本地快照与恢复
 
 ~~~powershell

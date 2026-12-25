@@ -69,6 +69,7 @@ function viewer(data){
           line('版本',(plan?.version??'未检索').slice(0,12))+
           line('匹配',items.length+' / '+(plan?.total??'未知')+' 条，已有用例关联 '+(kb?.linked??'待核')+' 条')+
           line('实际采用',(kb?.attempted??'待核')+' 条，其中跨项目 '+(kb?.foreignAttempted??'待核')+' 条')+
+          (kb?.backupStatus?line('私有备份',({synced:'已同步',unchanged:'无变化',pending:'待重试',disabled:'未启用','out-of-scope':'未配置此库'})[kb.backupStatus]??'待核'):'')+
           line('待复核信号',(kb?.signals??'待核')+' 条，新增候选 '+(kb?.added??'待核')+' 条')+
           line('范围','执行关联用例不保证覆盖整个历史场景。未执行的建议不计入通过。')+
           items.filter(x=>x.status==='suggested').map(x=>group(x.id+' · '+x.title,'建议补测 · '+(x.feature??'待匹配'),line('操作',x.test)+line('预期',x.expect))).join(''));
@@ -146,7 +147,7 @@ export function dashboard(items){
     const publicSuite={project:suite.project,features:fields(suite.features,'id title entries sources related'),
       cases:fields(suite.cases,'id title priority feature driver steps expect tests'),
       bugs:fields(suite.bugs,'id title priority origin source observed steps expect proof cases limit location')};
-    return {suite:publicSuite,knowledge:knowledge&&pick(knowledge,'ok retrieval collection linked attempted foreignAttempted signals added'),run:{id,build,start,summary,gate,audit:pick(audit,'entries ok problems'),trigger,plan,automated,automatedOK,
+    return {suite:publicSuite,knowledge:knowledge&&{...pick(knowledge,'ok retrieval collection linked attempted foreignAttempted signals added'),backupStatus:knowledge.backup?.status},run:{id,build,start,summary,gate,audit:pick(audit,'entries ok problems'),trigger,plan,automated,automatedOK,
       rows:rows.map(x=>({...pick(x,'id status selected'),attempts:fields(x.attempts,'status reason evidence')})),
       bugs:fields(bugs,'id status'),review:review&&{...pick(review,'id summary scope evidence status'),
         findings:fields(review.findings,'id title priority status observed steps expect evidence')},

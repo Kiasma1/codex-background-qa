@@ -78,6 +78,8 @@ try {
     }
     Invoke-TestInstaller
     $cli = Join-Path $target 'scripts/knowledge-cli.mjs'
+    $state = & node $cli sync-status | ConvertFrom-Json
+    if ($LASTEXITCODE -or $state.status -ne 'disabled') {throw 'Backup must start disabled.'}
     $store = Join-Path $profileDir 'QA store'
     if ((& node -p 'require("os").homedir()') -ne $profileDir) {throw 'Node profile is not isolated.'}
     $init = & node $cli init $store | ConvertFrom-Json
@@ -90,8 +92,9 @@ try {
     $start = & node $cli begin $source --build fixture | ConvertFrom-Json
     if ($LASTEXITCODE -or !$start.session) {throw 'Could not start a QA session.'}
     $sample = '{"build":"fixture","reviewed":false,"checks":[{"id":"INIT","expect":"Local store opens","status":"pass","evidence":"Empty store verified"}]}'
-    $null = $sample | & node $cli finish $start.session -
+    $done = $sample | & node $cli finish $start.session - | ConvertFrom-Json
     if ($LASTEXITCODE) {throw 'Could not close a QA session.'}
+    if ($done.backup.status -ne 'disabled' -or (Test-Path -LiteralPath (Join-Path $profileDir '.background-qa/knowledge-backup.json'))) {throw 'Backup enabled without consent.'}
     $audit = & node $cli audit $start.session | ConvertFrom-Json
     if ($LASTEXITCODE -or !$audit.ok) {throw 'Could not audit a QA session.'}
     Write-Host 'PASS: new knowledge store, configuration protection and round-trip QA session.'
@@ -101,6 +104,7 @@ try {
     Test-PriorUpgrade '9d47146cab36df885eb178d11e93b8a7a8d01e6e'
     Test-PriorUpgrade '0d99cd2d46b8170c39778daeb2c64b186e210fc1'
     Test-PriorUpgrade '634e17868efb79c68106b4aa72a3978378a26a52'
+    Test-PriorUpgrade '6f1587ee4ad38af84a27e93385c93354af6c8995'
 } finally {
     $env:USERPROFILE = $prior
     if ((Resolve-Path -LiteralPath $profileDir).ProviderPath -eq $profileDir -and

@@ -16,7 +16,8 @@ $files = @('SKILL.md','agents/openai.yaml','references/web.md','references/windo
   'scripts/regression.test.mjs','scripts/workflow.mjs','scripts/report.mjs','scripts/workflow.test.mjs',
   'references/independent-qa.md','references/regression.md','references/knowledge.md',
   'scripts/knowledge.mjs','scripts/knowledge-cli.mjs','scripts/knowledge.test.mjs',
-  'scripts/qa-session.mjs','scripts/knowledge-defaults.json')
+  'scripts/qa-session.mjs','scripts/knowledge-defaults.json',
+  'scripts/knowledge-backup.mjs','scripts/knowledge-backup.test.mjs')
 function Confirm-SkillFiles([string]$dir) {
   foreach ($file in $files) {
     $from = Join-Path $src $file
@@ -109,6 +110,7 @@ Invoke-QaNode (Join-Path $PSScriptRoot 'regression.test.mjs')
 Invoke-QaNode (Join-Path $PSScriptRoot 'workflow.test.mjs')
 if ($CheckOnly) {
   Invoke-QaNode (Join-Path $PSScriptRoot 'knowledge.test.mjs')
+  Invoke-QaNode (Join-Path $PSScriptRoot 'knowledge-backup.test.mjs')
   Write-Host 'Local files and offline checks passed. No install requested.'
   return
 }

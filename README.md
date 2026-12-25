@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#安装">一键安装</a>　·　<a href="#独立验收与回归">独立验收</a>　·　<a href="#跨项目缺陷知识库">缺陷知识库</a>　·　<a href="#无打扰式智能体开发">开发愿景</a>　·　<a href="#第一次测试">第一次测试</a>　·　<a href="#运行边界">运行边界</a>　·　<a href="#常见问题">常见问题</a>　·　<a href="README.en.md">English</a>
+  <a href="#安装">一键安装</a>　·　<a href="#独立验收与回归">独立验收</a>　·　<a href="#跨项目缺陷知识库">缺陷知识库</a>　·　<a href="#github-私有备份">私有备份</a>　·　<a href="#无打扰式智能体开发">开发愿景</a>　·　<a href="#第一次测试">第一次测试</a>　·　<a href="#运行边界">运行边界</a>　·　<a href="#常见问题">常见问题</a>　·　<a href="README.en.md">English</a>
 </p>
 
 ---
@@ -99,7 +99,7 @@ node $cli init "$HOME\qa-knowledge-base"
 node $cli check
 ~~~
 
-空库从 0 条经验开始。原始报告和截图留在项目里。多个项目可以共用这份本地库，技能不会把知识库上传到 GitHub。没有配置知识库时，原有测试仍可运行，报告会标出知识库状态。
+空库从 0 条经验开始。原始报告和截图留在项目里。多个项目可以共用这份本地库，可按需开启私有备份。没有配置知识库时，原有测试仍可运行，报告会标出知识库状态。
 
 **日常使用**　在项目目录中调用 `$background-qa` 即可。接入回归的项目沿用已有命令。其他项目由 Codex 执行 `begin → finish → audit`，无需逐个修改 `AGENTS.md`。单独运行的外部测试需要接入后才能记录。
 
@@ -111,6 +111,37 @@ node $cli backup
 ~~~
 
 `plan` 只预览建议，`queue` 查看待复核缺陷，`pending` 查看未收尾会话，`backup` 创建本地快照。参见[会话、复核与恢复](skills/background-qa/references/knowledge.md)。
+
+### GitHub 私有备份
+
+**默认关闭。** 安装技能或初始化本地知识库都不会上传知识数据。启用后，同一用户的多个项目共用一个备份目标。首次启用会立即上传当前快照，请先检查库中的描述和复核内容，确保适合保存到你的私库。
+
+1. 按上节初始化本地知识库。安装 [GitHub CLI](https://cli.github.com/)，登录 GitHub.com，准备一个有直接写入权限的专用私有仓库。已有专用私库时跳过创建命令。
+
+~~~powershell
+gh auth login --hostname github.com
+gh repo create my-qa-backups --private --add-readme
+~~~
+
+2. 把 `OWNER/REPO` 换成自己的仓库名，例如 `your-account/my-qa-backups`。在 PowerShell 里运行下列命令。首次返回 `synced` 表示已从远端核对提交，`unchanged` 表示已有相同内容。
+
+~~~powershell
+$cli = Join-Path $HOME '.agents/skills/background-qa/scripts/knowledge-cli.mjs'
+node $cli backup-enable OWNER/REPO
+node $cli sync-status
+~~~
+
+3. 照常使用 `$background-qa`。QA 结果入库或候选复核后，只要知识数据有变化，就会提交变更文件、快照和 `LATEST`。新增一轮测试记录也算变化。重复处理同一回执会跳过提交。
+
+| 需要做什么 | 命令 |
+| --- | --- |
+| 在本地查看上次确认状态 | `node $cli sync-status` |
+| 重新核对远端并补传 | `node $cli sync` |
+| 停止上传，保留本地库和远程历史 | `node $cli backup-disable` |
+
+备份包含脱敏场景、来源摘要、候选、使用记录、分类、项目匹配规则和验证样例。原始项目报告、截图、源码、用户配置和登录凭据留在本机。GitHub CLI 管理登录状态。确认私库的协作者和访问范围后再启用。
+
+网络故障时本地 QA 结果照常保存，`pending` 表示备份待重试。已启用的备份会在下次入库时重试。仓库转为公开、目标身份变化或远端记录冲突时会停止写入。详见[绑定、故障处理与恢复](skills/background-qa/references/knowledge.md#github-私有备份)。
 
 ## 无打扰式智能体开发
 

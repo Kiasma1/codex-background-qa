@@ -12,7 +12,7 @@
 <p align="center"><strong>Give Codex a user journey to test while you keep working.</strong></p>
 
 <p align="center">
-  <a href="#install">Install</a>　·　<a href="#independent-qa-and-regression">QA</a>　·　<a href="#cross-project-qa-knowledge">Knowledge</a>　·　<a href="#non-intrusive-agentic-development">Vision</a>　·　<a href="#first-run">First run</a>　·　<a href="#boundaries">Boundaries</a>　·　<a href="README.md">简体中文</a>
+  <a href="#install">Install</a>　·　<a href="#independent-qa-and-regression">QA</a>　·　<a href="#cross-project-qa-knowledge">Knowledge</a>　·　<a href="#private-github-backups">Backups</a>　·　<a href="#non-intrusive-agentic-development">Vision</a>　·　<a href="#first-run">First run</a>　·　<a href="#boundaries">Boundaries</a>　·　<a href="README.md">简体中文</a>
 </p>
 
 ---
@@ -74,7 +74,7 @@ node $cli init "$HOME\qa-knowledge-base"
 node $cli check
 ~~~
 
-The store starts empty. Reports and screenshots stay with their projects. Projects share the local store within your user account. The skill does not upload it to GitHub. Without a configured store, product tests can continue with knowledge coverage marked unavailable.
+The store starts empty. Reports and screenshots stay with their projects. Projects share the local store within your user account. GitHub backups are optional. Without a configured store, product tests can continue with knowledge coverage marked unavailable.
 
 **Daily use**　Run `$background-qa` in the project. Connected projects keep their regression adapters. For other projects Codex uses `begin → finish → audit` without changing each project’s `AGENTS.md`. Tests run outside these entry points need explicit integration.
 
@@ -86,6 +86,37 @@ node $cli backup
 ~~~
 
 Use `plan` to preview suggestions, `queue` for candidates, `pending` for incomplete sessions and `backup` for a local snapshot. See the [session and recovery guide](skills/background-qa/references/knowledge.md) (Chinese).
+
+### Private GitHub backups
+
+**Off by default.** Installing the skill or initializing a local store leaves knowledge data on your machine. Enabling backups immediately uploads the current snapshot. Review descriptions and other free text first. All projects using the same local store share the destination.
+
+1. Initialize the local store as shown above. Install [GitHub CLI](https://cli.github.com/), sign in to GitHub.com and choose a dedicated private repository where you can commit directly. Skip repository creation if you have one already.
+
+~~~powershell
+gh auth login --hostname github.com
+gh repo create my-qa-backups --private --add-readme
+~~~
+
+2. Replace `OWNER/REPO` with your own repository, such as `your-account/my-qa-backups`. Run these commands in PowerShell. A `synced` result means the remote commit was verified. `unchanged` means the same content was already present.
+
+~~~powershell
+$cli = Join-Path $HOME '.agents/skills/background-qa/scripts/knowledge-cli.mjs'
+node $cli backup-enable OWNER/REPO
+node $cli sync-status
+~~~
+
+3. Use `$background-qa` as usual. After QA results or review decisions are recorded, changed knowledge triggers a commit with updated files, a snapshot and `LATEST`. A new run counts as a change even if it finds no bugs. Replaying the same receipt skips the commit.
+
+| Task | Command |
+| --- | --- |
+| Check the last verified state locally | `node $cli sync-status` |
+| Check GitHub and retry pending changes | `node $cli sync` |
+| Stop uploads and retain local and remote history | `node $cli backup-disable` |
+
+Backups include redacted scenarios, evidence digests, candidates, usage records, categories, matching rules and fixtures. Raw project reports, screenshots, source code, user settings and credentials stay local. GitHub CLI manages authentication. Check access to your private repository before enabling uploads.
+
+If GitHub is unavailable, local results are preserved. An enabled backup marked `pending` retries on the next recorded run. Uploads stop if the repository becomes public, the destination changes or remote records conflict. To restore, download the snapshot named by `LATEST` from `archive/` and run `node $cli restore <snapshot.json> <new-folder>` followed by `node $cli check --root <new-folder>`. The active store stays unchanged.
 
 ## Non-Intrusive Agentic Development
 

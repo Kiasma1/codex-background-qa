@@ -2,7 +2,8 @@
 import {createHash, randomUUID} from 'node:crypto';
 import {existsSync, readFileSync, readdirSync, lstatSync, writeFileSync, linkSync, unlinkSync} from 'node:fs';
 import {homedir} from 'node:os';
-import {isAbsolute, join, resolve, basename} from 'node:path';
+import {isAbsolute, join, resolve, basename,relative,sep} from 'node:path';
+import {bindRepository,reconcile,saveState} from './knowledge-backup.mjs';
 
 export const digest = value => createHash('sha256').update(value).digest('hex');
 export const assert = (ok, reason) => { if (!ok) throw Error(reason); };
@@ -35,6 +36,80 @@ export function publish(p,obj) {
   catch(e) { if(e.code==='EEXIST') return false; throw e; }
   finally { unlinkSync(tmp); }
 }
+export const folders=['schemas','patterns','candidates','evidence','usage','fixtures'];
+function snapshot(root){
+  const content=[];
+  for(const sub of folders)for(const file of files(join(root,sub)))content.push([relative(root,file).split(sep).join('/'),json(file)]);
+  const receipt=digest(JSON.stringify(content)), path=join(plain(join(root,'archive'),true),receipt+'.json');
+  return {receipt,content,path};
+}
+export function backup(root,data=snapshot(root)){
+  const {receipt,content,path}=data;
+  const created=publish(path,{receipt,content});
+  const verify=json(path);
+  assert(verify.receipt===receipt && digest(JSON.stringify(verify.content))===receipt,'Damaged snapshot');
+  return {created,path,receipt};
+}
+
+const runtime=join(homedir(),'.background-qa');
+const settings=join(runtime,'knowledge-backup.json');
+const ack=join(runtime,'knowledge-backup-state.json');
+export function configureBackup(repository){
+  if(repository===false){
+    if(existsSync(settings))saveState(settings,{schema:1,enabled:false});
+    return {status:'disabled'};
+  }
+  const root=configured();
+  assert(root,'Initialize a local knowledge store first');
+  assert(typeof repository==='string'&&repository,'Specify OWNER/REPO');
+  const old=existsSync(settings)?json(settings):null;
+  if(old?.enabled)assert(old.root===root && old.repository.toLowerCase()===repository.toLowerCase(),
+    'Disable the current backup before changing its destination');
+  inspectStore(root);
+  const config={schema:1,root,enabled:true,...bindRepository(repository,old?.enabled?old:null)};
+  const result=syncKnowledge(root,'enable',config);
+  if(['synced','unchanged'].includes(result.status))saveState(settings,config);
+  return {...result,repository:config.repository};
+}
+export function syncKnowledge(root,mode='auto',binding){
+  if(!binding&&!existsSync(settings))return {status:'disabled'};
+  let receipt;
+  try{
+    const config=binding??json(settings);
+    if(config.enabled===false)return {status:'disabled'};
+    if(root!==configured())return {status:'out-of-scope'};
+    assert(root===config.root,'invalid-configuration');
+    assert(config.schema===1 && config.enabled===true && /^[\w.-]+\/[\w.-]+$/.test(config.repository)
+      && /^[\w-]+$/.test(config.repositoryId),'invalid-configuration');
+    const data=snapshot(root);
+    receipt=data.receipt;
+    const key=digest(JSON.stringify([root,config.repository,config.repositoryId,receipt]));
+    if(['auto','status'].includes(mode)&&existsSync(ack)){
+      const last=json(ack);
+      if(last.key===key && /^[0-9a-f]{40}$/.test(last.commit))
+        return {status:'unchanged',receipt,commit:last.commit};
+    }
+    if(mode==='status')return {status:'pending',receipt};
+    inspectStore(root);
+    assert(snapshot(root).receipt===receipt,'store-changed');
+    backup(root,data);
+    const result=reconcile(config,{receipt,content:data.content},id=>{
+      const path=join(root,'archive',id+'.json');
+      assert(existsSync(path),'remote-conflict');
+      const prev=json(path);
+      assert(prev.receipt===id && digest(JSON.stringify(prev.content))===id,'remote-conflict');
+      return {receipt:id,content:prev.content};
+    },undefined,mode==='enable');
+    saveState(ack,{schema:1,key,receipt,commit:result.commit});
+    return {...result,receipt};
+  }catch(e){
+    const reason=['repository-blocked','remote-conflict','unsafe-data','verify-failed','github-unavailable',
+      'invalid-configuration','store-changed'].includes(e.message)?e.message:'local-check-failed';
+    console.error('Private QA backup pending ('+reason+'). '+(mode==='enable'?'Check the destination and retry backup-enable.':'Run knowledge-cli.mjs sync to retry.'));
+    return {status:'pending',reason,receipt};
+  }
+}
+
 function validatePattern(p,evidence,tax,schema) {
   assert(schema.required.length===Object.keys(p).length && schema.required.every(k=>Object.hasOwn(p,k)),'Pattern fields');
   assert(/^K-[A-Z0-9-]{3,60}$/.test(p.id) && priority(p.priority) && tax.categories.includes(p.category),'Pattern classification');
@@ -222,13 +297,13 @@ export function ingest(root,run,db=catalog(root)) {
   if(existsSync(file)){
     const prior=json(file);
     assert(prior.receipt===event.receipt,'Run ID collision');
-    return {duplicate:true,key,added:0,candidates:prior.candidates.length};
+    return {duplicate:true,key,added:0,candidates:prior.candidates.length,backup:syncKnowledge(root)};
   }
   let added=0;
   for(const c of entries.values())if(publish(join(root,'candidates',c.id+'.json'),c))added++;
   const fresh=publish(file,event);
   if(!fresh)assert(json(file).receipt===event.receipt,'Conflicting event');
-  return {duplicate:!fresh,key,added,candidates:candidates.length};
+  return {duplicate:!fresh,key,added,candidates:candidates.length,backup:syncKnowledge(root)};
 }
 // A receipt is separate from the immutable product result. A missing plan
 // cannot be repaired by silently pretending to have retrieved it after QA.
@@ -271,7 +346,7 @@ export function collectAfterSave(run){
     root=configured();
     assert(root,'Missing configuration');
     const res=ingest(root,run);
-    const report={...usageAudit(root,run),added:res.added};
+    const report={...usageAudit(root,run),added:res.added,backup:res.backup};
     console.error('QA knowledge: '+report.retrieval+' / '+report.collection+', '+res.added+' new candidates.');
     return report;
   }catch(e){
