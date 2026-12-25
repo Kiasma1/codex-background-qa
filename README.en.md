@@ -12,7 +12,7 @@
 <p align="center"><strong>Give Codex a user journey to test while you keep working.</strong></p>
 
 <p align="center">
-  <a href="#install">Install</a>　·　<a href="#non-intrusive-agentic-development">Vision</a>　·　<a href="#first-run">First run</a>　·　<a href="#boundaries">Boundaries</a>　·　<a href="README.md">简体中文</a>
+  <a href="#install">Install</a>　·　<a href="#independent-qa-and-regression">QA</a>　·　<a href="#cross-project-qa-knowledge">Knowledge</a>　·　<a href="#non-intrusive-agentic-development">Vision</a>　·　<a href="#first-run">First run</a>　·　<a href="#boundaries">Boundaries</a>　·　<a href="README.md">简体中文</a>
 </p>
 
 ---
@@ -46,11 +46,46 @@ pwsh -NoProfile -File .\install.ps1 -SkillOnly
 pwsh -NoProfile -File .\install.ps1
 ```
 
+### Independent QA and regression
+
+Codex coordinates a fresh QA agent. [Record black-box observations](skills/background-qa/references/independent-qa.md) before sharing implementation details. Each project owns its inventory, cases, defect records and [trusted adapter](skills/background-qa/references/regression.md). Track blocked and untested scenarios separately, even when every automated test passes.
+
 ### Optional Kiri desktop
 
 For Chromium tasks that need a Linux desktop, follow the [kiri-desktop instructions](https://github.com/Kiasma1/kiri-desktop) to set up a dedicated test environment. Install both skills under the same user-level skills directory. Background QA skips Kiri and AIO during installation and still prefers headless checks for routine web tests.
 
 > `$background-qa` Use `$kiri-desktop` to download a sample report from the approved test site. Verify the contents of the new file and rule out a stale download. Leave my desktop alone.
+
+## Cross-project QA knowledge
+
+A confirmed defect can guide the next project’s tests. For example, a search field may submit a query while someone is choosing a Chinese input candidate. After review, the steps and expected result can become a reusable check for other search fields.
+
+| Stage | What Codex does | What the report shows |
+| --- | --- | --- |
+| Before testing | Match the feature inventory, changes and tags to reviewed scenarios | Suggested checks and their scope |
+| During testing | Record independent black-box observations before consulting past findings | Executed, blocked and untested checks |
+| After testing | Save a redacted summary and verify the run receipt | Reuse and candidates awaiting review |
+
+**First-time setup**　After installing the skill, run the following in PowerShell with Node.js 24. Use `init` once with a new local directory. It records the location in `$HOME/.background-qa/knowledge.json`. If a store is already configured, run only `check`.
+
+~~~powershell
+$cli = Join-Path $HOME '.agents/skills/background-qa/scripts/knowledge-cli.mjs'
+node $cli init "$HOME\qa-knowledge-base"
+node $cli check
+~~~
+
+The store starts empty. Reports and screenshots stay with their projects. Projects share the local store within your user account. The skill does not upload it to GitHub. Without a configured store, product tests can continue with knowledge coverage marked unavailable.
+
+**Daily use**　Run `$background-qa` in the project. Connected projects keep their regression adapters. For other projects Codex uses `begin → finish → audit` without changing each project’s `AGENTS.md`. Tests run outside these entry points need explicit integration.
+
+~~~powershell
+node $cli plan . --tags ime,search
+node $cli queue
+node $cli pending
+node $cli backup
+~~~
+
+Use `plan` to preview suggestions, `queue` for candidates, `pending` for incomplete sessions and `backup` for a local snapshot. See the [session and recovery guide](skills/background-qa/references/knowledge.md) (Chinese).
 
 ## Non-Intrusive Agentic Development
 
@@ -67,6 +102,8 @@ Suppose you’re editing a document while Codex checks whether exporting twice o
 **An agent can use my computer’s resources without interrupting my use of the computer.**
 
 ## First run
+
+For connected projects, Codex runs the reviewed project adapter after edits and builds. Use `node qa/regression/run.mjs auto` for change-based selection, `watch` for session-only monitoring, and `release` for a full delivery check. Each run creates an offline HTML report and a JSON receipt. Independent acceptance is coordinated separately.
 
 From the repository root, run a self-contained browser check. It starts a temporary loopback server, saves a synthetic note, reloads the page, verifies the note and closes the test session.
 

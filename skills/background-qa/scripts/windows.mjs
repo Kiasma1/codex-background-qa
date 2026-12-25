@@ -107,7 +107,7 @@ export async function verifiedBuild(plan,exe) {
   const busy=execFileSync(ps,['-NoLogo','-NoProfile','-NonInteractive','-Command',
     '[Diagnostics.Process]::GetProcessesByName($env:BGQA_TARGET_NAME).Length'],{
     env:{...env,BGQA_TARGET_NAME:basename(resolved,'.exe').replace(/\.exe$/i,'')},cwd:dirname(exe),
-    timeout:10000,windowsHide:true,encoding:'utf8'}).trim();
+    timeout:25000,windowsHide:true,encoding:'utf8'}).trim();
   ok(busy==='0','Existing process or unable to confirm a fresh app instance');
   return resolved;
 }

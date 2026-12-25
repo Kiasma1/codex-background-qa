@@ -1,4 +1,4 @@
 interface:
   display_name: "后台 QA"
-  short_description: "跨项目模拟用户操作，后台探索缺陷、复现问题并保留测试证据"
-  default_prompt: "用 $background-qa 在后台模拟真实用户，探索当前项目的核心流程，复现问题并给出证据。"
+  short_description: "后台功能测试、修复复测和回归验收，自动检索跨项目经验并核对入库"
+  default_prompt: "用 $background-qa 后台验证当前项目，结合跨项目经验补测并核对本轮知识库回执。"

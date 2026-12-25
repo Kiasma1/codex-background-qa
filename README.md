@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="#安装">一键安装</a>　·　<a href="#无打扰式智能体开发">开发愿景</a>　·　<a href="#第一次测试">第一次测试</a>　·　<a href="#运行边界">运行边界</a>　·　<a href="#常见问题">常见问题</a>　·　<a href="README.en.md">English</a>
+  <a href="#安装">一键安装</a>　·　<a href="#独立验收与回归">独立验收</a>　·　<a href="#跨项目缺陷知识库">缺陷知识库</a>　·　<a href="#无打扰式智能体开发">开发愿景</a>　·　<a href="#第一次测试">第一次测试</a>　·　<a href="#运行边界">运行边界</a>　·　<a href="#常见问题">常见问题</a>　·　<a href="README.en.md">English</a>
 </p>
 
 ---
@@ -24,6 +24,12 @@
 > `$background-qa` 帮我测一下编辑器。新建一篇中文文稿，保存后重新打开，再试一次同名导出。检查内容有没有丢，旧文件有没有被覆盖。只报告问题，别动我的前台。
 
 **默认不接管鼠标、键盘、剪贴板和窗口焦点。** 无法确认隔离时，跳过对应交互并说明原因，其他后台检查继续。
+
+## 独立验收与回归
+
+项目接入后，当前 Codex 在改动完成时执行 `node qa/regression/run.mjs auto`。用 `watch` 监听本次会话，用 `release` 执行交付检查。报告在各项目的 `qa/reports/<本轮>/index.html`。独立 QA 的观察与自动结果分列。详见[触发与交付条件](skills/background-qa/references/regression.md#触发与交付条件)。
+
+当前 Codex 负责协调。按[独立验收步骤](skills/background-qa/references/independent-qa.md)让新 QA Agent 从产品要求独立设计测试，再对照实现复验。项目在自己的 `qa/` 目录登记功能和历史用例，按[接入说明](skills/background-qa/references/regression.md)绑定本项目的可信执行器。清单数据不执行命令，历史失败与本轮结果分列。自动化通过后仍可有手动场景尚未执行。
 
 ## 安装
 
@@ -74,6 +80,37 @@ pwsh -NoProfile -File .\install.ps1
 如果需要在 Linux 图形桌面上操作 Chromium，按 [kiri-desktop](https://github.com/Kiasma1/kiri-desktop) 的说明单独安装并配置测试环境。将两个技能放在同一个用户级技能目录下。默认安装不会下载 Kiri 或 AIO，普通网页测试仍优先使用无头浏览器。
 
 > `$background-qa` 用 `$kiri-desktop` 在已授权的测试站下载一份样例报表，核对文件内容，确认没有误用上次下载的文件。保持我的前台不变。
+
+## 跨项目缺陷知识库
+
+在一个项目里发现的缺陷，可以变成下个项目的检查项。比如，某个搜索框在中文选词时提前提交了查询。复核后，可把触发步骤和预期行为整理成通用场景。下次测试带搜索框的应用时，Codex 就能提示检查选词、回车和实际提交的顺序。
+
+| 阶段 | Codex 做什么 | 你能看到什么 |
+| --- | --- | --- |
+| 测试前 | 根据功能清单、改动范围和标签检索场景 | 建议检查项及其适用范围 |
+| 测试中 | 独立 QA 先记录黑盒观察，再核对历史建议 | 实际执行、受阻和未测的项目分列 |
+| 测试后 | 保存脱敏摘要，核对本轮回执 | 采用记录和待复核候选。复核后才能成为新经验 |
+
+**首次启用**　安装技能后，使用 Node.js 24 在 PowerShell 运行下列命令。`init` 仅用于新目录，会在用户目录下的 `.background-qa/knowledge.json` 登记位置。已经配置过的用户只需运行 `check`。
+
+~~~powershell
+$cli = Join-Path $HOME '.agents/skills/background-qa/scripts/knowledge-cli.mjs'
+node $cli init "$HOME\qa-knowledge-base"
+node $cli check
+~~~
+
+空库从 0 条经验开始。原始报告和截图留在项目里。多个项目可以共用这份本地库，技能不会把知识库上传到 GitHub。没有配置知识库时，原有测试仍可运行，报告会标出知识库状态。
+
+**日常使用**　在项目目录中调用 `$background-qa` 即可。接入回归的项目沿用已有命令。其他项目由 Codex 执行 `begin → finish → audit`，无需逐个修改 `AGENTS.md`。单独运行的外部测试需要接入后才能记录。
+
+~~~powershell
+node $cli plan . --tags ime,search
+node $cli queue
+node $cli pending
+node $cli backup
+~~~
+
+`plan` 只预览建议，`queue` 查看待复核缺陷，`pending` 查看未收尾会话，`backup` 创建本地快照。参见[会话、复核与恢复](skills/background-qa/references/knowledge.md)。
 
 ## 无打扰式智能体开发
 

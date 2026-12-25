@@ -45,6 +45,21 @@ async function optionalJson(path) {
   catch(e) { if(e.code!=='ENOENT') throw e; }
 }
 
+export async function observeSave(readState, pause, log) {
+  log.saveChecks=[];
+  for(let i=0;i<24;i++) {
+    await pause();
+    const state=await readState();
+    log.saveChecks.push(state);
+    log.history=state.history;
+    log.saved=state.bytes&&state.draftCleared&&state.cleanTitle;
+    if(log.saved&&log.history)return;
+  }
+  const final=log.saveChecks.at(-1);
+  if(final.cleanTitle||final.bytes||final.history) log.failedAssertion='saved bytes, history, draft or title diverged';
+  throw Error('Save, history or draft cleanup mismatch');
+}
+
 async function round({plan,exe,out,doc,python,legacy,signal},reopen,log) {
   const id='qa-'+nonce(), dir=join(out,reopen?'reopen':'input'), name=basename(doc);
   const work=join(dir,'fixture'), profile=join(work,'profile'), perm=join(dir,'permissions.json');
@@ -121,19 +136,19 @@ async function round({plan,exe,out,doc,python,legacy,signal},reopen,log) {
       }
     }
     log.beforeSaveIntact=await diskIs(initial);
+    if(!log.beforeSaveIntact) log.failedAssertion='disk changed before save';
     ok(log.beforeSaveIntact && log.draft===want && (await verify()).title===name+' • - TypeX',
        'Draft mismatch or premature save; never retry in place');
     if(!reopen) {
       await key('ctrl+s');
-      for(let i=0;i<18;i++) {
-        await sleep(180,undefined,{signal});
-        if(await diskIs(expected) && !(await optionalJson(draft))) break;
-      }
-      const history=await optionalJson(join(profile,'local-versions.json'));
-      log.history=[seed,expected].every(s=>history?.some(v=>v.path===doc && v.doc.text===s));
-      log.saved=await diskIs(expected) && !(await optionalJson(draft)) &&
-                (await verify()).title===name+' - TypeX';
-      ok(log.saved && log.history,'Save, history or draft cleanup mismatch');
+      // The file can be durable before Winit refreshes the dirty indicator.
+      // Poll the complete observation. Never send a second save.
+      await observeSave(async()=>{
+        const history=await optionalJson(join(profile,'local-versions.json'));
+        return {bytes:await diskIs(expected),draftCleared:!(await optionalJson(draft)),
+          cleanTitle:(await verify()).title===name+' - TypeX',
+          history:[seed,expected].every(s=>history?.some(v=>v.path===doc && v.doc.text===s))};
+      },()=>sleep(180,undefined,{signal}),log);
     }
     log.matched=true;
   },signal,{pick:(windows,pid)=>pickDocument(windows,pid,name)});
@@ -164,7 +179,9 @@ async function main([file,...flags]) {
     const args={plan,exe,out,doc,python,legacy,signal:controller.signal};
     await round(args,false,log.input);
     await round(args,true,log.reopen);
-    ok((await readFile(doc)).equals(Buffer.from(seed+plan.steps[0][1])),'Reopen changed saved file');
+    const intact=(await readFile(doc)).equals(Buffer.from(seed+plan.steps[0][1]));
+    if(!intact) log.reopen.failedAssertion='reopen changed saved file';
+    ok(intact,'Reopen changed saved file');
     log.passed=true;
     console.log('Verified draft, saved UTF-8, history and reopen');
   } catch(e) {

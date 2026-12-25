@@ -12,7 +12,11 @@ $hash = 'B440AA2344081D768AC0576DF506E882475BA33566496C35CE8BA18A35DE246E'
 $files = @('SKILL.md','agents/openai.yaml','references/web.md','references/windows.md',
   'references/vision.md','references/windows-review.md','scripts/setup.ps1','scripts/selftest.mjs',
   'scripts/web.mjs','scripts/workspace.mjs','scripts/windows.mjs','scripts/vision.mjs','scripts/package-lock.json',
-  'scripts/typex.mjs','scripts/typex_input.py')
+  'scripts/typex.mjs','scripts/typex_input.py','scripts/coverage.mjs','scripts/regression.mjs',
+  'scripts/regression.test.mjs','scripts/workflow.mjs','scripts/report.mjs','scripts/workflow.test.mjs',
+  'references/independent-qa.md','references/regression.md','references/knowledge.md',
+  'scripts/knowledge.mjs','scripts/knowledge-cli.mjs','scripts/knowledge.test.mjs',
+  'scripts/qa-session.mjs','scripts/knowledge-defaults.json')
 function Confirm-SkillFiles([string]$dir) {
   foreach ($file in $files) {
     $from = Join-Path $src $file
@@ -101,7 +105,13 @@ $bundledLock = Join-Path $PSScriptRoot 'package-lock.json'
 Confirm-QaLock $bundledLock
 Invoke-QaNode -e "const [a,b]=process.versions.node.split('.').map(Number);if (process.arch!=='x64'||!(a>=24 || (a===22 && b>=12)))throw Error('Use Node x64 22.12+ LTS or 24+')"
 Invoke-QaNode (Join-Path $PSScriptRoot 'selftest.mjs')
-if ($CheckOnly) { Write-Host 'Local files and offline checks passed. No install requested.'; return }
+Invoke-QaNode (Join-Path $PSScriptRoot 'regression.test.mjs')
+Invoke-QaNode (Join-Path $PSScriptRoot 'workflow.test.mjs')
+if ($CheckOnly) {
+  Invoke-QaNode (Join-Path $PSScriptRoot 'knowledge.test.mjs')
+  Write-Host 'Local files and offline checks passed. No install requested.'
+  return
+}
 
 if ($RegisterUser) {
   if (Test-Path -LiteralPath $dest) {

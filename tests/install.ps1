@@ -77,11 +77,30 @@ try {
         throw 'Expected only user skill files.'
     }
     Invoke-TestInstaller
+    $cli = Join-Path $target 'scripts/knowledge-cli.mjs'
+    $store = Join-Path $profileDir 'QA store'
+    if ((& node -p 'require("os").homedir()') -ne $profileDir) {throw 'Node profile is not isolated.'}
+    $init = & node $cli init $store | ConvertFrom-Json
+    if ($LASTEXITCODE -or $init.indexed -ne 0) {throw 'Failed to initialize an empty knowledge store.'}
+    $second = Join-Path $profileDir 'Other store'
+    $null = & node $cli init $second 2>&1
+    if (!$LASTEXITCODE -or (Test-Path -LiteralPath $second)) {throw 'Existing configuration was not protected.'}
+    $state = & node $cli check | ConvertFrom-Json
+    if ($LASTEXITCODE -or $state.patterns -ne 0 -or $state.version -ne $init.version) {throw 'Knowledge check failed.'}
+    $start = & node $cli begin $source --build fixture | ConvertFrom-Json
+    if ($LASTEXITCODE -or !$start.session) {throw 'Could not start a QA session.'}
+    $sample = '{"build":"fixture","reviewed":false,"checks":[{"id":"INIT","expect":"Local store opens","status":"pass","evidence":"Empty store verified"}]}'
+    $null = $sample | & node $cli finish $start.session -
+    if ($LASTEXITCODE) {throw 'Could not close a QA session.'}
+    $audit = & node $cli audit $start.session | ConvertFrom-Json
+    if ($LASTEXITCODE -or !$audit.ok) {throw 'Could not audit a QA session.'}
+    Write-Host 'PASS: new knowledge store, configuration protection and round-trip QA session.'
     Add-Content -LiteralPath $doc -Value 'Local edit for preservation test.'
     Assert-InstallRefused $target
     Write-Host 'PASS: clean installation, reinstall, local edit protection.'
     Test-PriorUpgrade '9d47146cab36df885eb178d11e93b8a7a8d01e6e'
     Test-PriorUpgrade '0d99cd2d46b8170c39778daeb2c64b186e210fc1'
+    Test-PriorUpgrade '634e17868efb79c68106b4aa72a3978378a26a52'
 } finally {
     $env:USERPROFILE = $prior
     if ((Resolve-Path -LiteralPath $profileDir).ProviderPath -eq $profileDir -and

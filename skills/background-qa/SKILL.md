@@ -1,11 +1,25 @@
 ---
 name: background-qa
-description: "跨项目后台功能 QA。用户要求模拟真实用户找 bug、探索式测试、复现问题、验证交互或做回归时使用。适用于 Web、Windows 桌面应用、CLI、库和已有的隔离模拟器测试。可选用 Kiri + AIO 独立桌面验证 Linux 图形交互。Use for exploratory QA, user journey testing, bug reproduction and regression checks without taking over the foreground."
+description: "全项目后台 QA 入口。功能测试、缺陷探索、修复复测、回归、交付前验收或模拟真实用户操作时使用。已接入项目与无测试清单的新项目都检索跨项目经验、记录待复核缺陷并核验入库。适用于 Web、Windows、CLI、库和已有隔离模拟器，Linux 可选 Kiri + AIO。Use for QA, testing user flows, bug reproduction, fix verification, regression and release acceptance."
 ---
 
 # 后台 QA
 
 从实际用户任务出发，在不占用用户前台的条件下找出能复现的问题。默认只测试和报告。用户要求修复时，先保存复现证据，再做最小修复并重跑同一流程。不要把本技能复制进被测项目。
+
+## 独立验收与历史回归
+
+每次软件 QA 都执行[经验检索和回执核验](references/knowledge.md)。主协调者先识别项目、版本和允许的测试范围。独立 QA 先封存自己的第一轮黑盒观察，再向其提供历史建议。咨询、只读盘点或只要方案时跳过执行。
+
+- 已接入项目直接运行原回归入口，查看 plan.knowledge。每轮核对 knowledge-summary.json，通过 knowledge-cli.mjs audit 指向本轮 run.json。旧适配器缺失这两步时补走下方通用流程，标明已完成的测试缺少事前检索。
+- 其他项目、临时探索和额外补测统一用本技能 scripts/knowledge-cli.mjs begin <项目根> --build <版本>。按功能复核建议，保留本轮编号，结束时用 finish 写入有证据的结果，再用 audit 核对编号。没有发现也提交已检查的结果。无需给每个项目复制技能或修改 AGENTS.md。
+- 交付列明知识库检索、采用、候选与未测项。未检索、未收尾、版本变化或入库失败须说明并在可恢复时重试。经验库异常时继续原有产品测试，保留证据。候选经复核再复用，未测建议不计通过。
+
+已接入的项目完成代码修改、修复或打包后，由当前 Codex 按项目约定运行已审阅的自动回归入口。交付验收时另启独立 QA，并调用全量交付检查。按[触发与交付条件](references/regression.md#触发与交付条件)查看报告、解释阻断和未测项。咨询和只读盘点跳过执行。
+
+当前 Codex 负责协调。收到独立验收或已接入项目的版本验收任务时，按[独立 QA](references/independent-qa.md)启用空白上下文的 QA Agent，先锁定黑盒观察，再开放实现与开发报告。资源不足时标明自测。用户只要求咨询、盘点或制定方案时只读核对。
+
+项目已有 `qa/features.json` 时，先查项目入口和[覆盖与回归](references/regression.md)。核对实际入口和已登记测试，按风险选例，保留所有受阻和未测项。自动化结果、独立探索和真实设备验收分列。已复现的历史问题回到原编号，新问题生成待复核记录，避免丢失复现步骤。项目未接入时仍可按下文进行常规后台测试。
 
 ## 先确定边界
 
