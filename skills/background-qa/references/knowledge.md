@@ -109,3 +109,9 @@ node $cli check --root $dest
 ## 验证本地来源
 
 `node $cli verify <项目根>` 读取项目自己的 `qa/knowledge-links.json`。其 `files` 按摘要映射到项目内的文件。普通附件沿用字节摘要，已有 sections 保留原规则。只有已确认来自 usage.receipt 的摘要才在同一文件加 `"digestModes":{"<摘要>":"run-json-v1"}`。这会校验项目、构建、运行编号与入库记录，再按 Node 的 JSON.stringify 计算回执。排版和行尾不影响回执，字段顺序与业务内容仍影响结果。不要在字节校验失败后自动改用回执。每个摘要只能使用一种方式。未入库的运行、目录不匹配或缺原件时保留待核状态。该映射只留在项目里。
+
+### 按已登记测试统计采用
+
+在知识库的 `schemas/profiles.json` 中按项目摘要设置 `adapt[模式ID]`，保留适配后的 `feature`、`test`、`expect`。可选的 `binding` 只写 `caseId` 与 `testName`。同源和跨项目都要精确匹配登记的功能、用例和测试名。原来源已关联的用例继续保留，重复绑定只计一次。跨项目还要满足标签、排除项和来源限制。
+
+`attempted` 统计实际执行的 pass、fail、flaky，受阻和未执行不计。同源不计入 `foreignAttempted`。采纳建议、检索命中和运行成功分别记录。

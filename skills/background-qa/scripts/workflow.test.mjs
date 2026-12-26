@@ -177,3 +177,55 @@ test('saved pair is immutable, scoped to project and subject, drift rejects a cl
   assert(readFileSync(join(out,'index.html'),'utf8').includes(r.id));
   assert.throws(()=>finish(args),/EEXIST/);
 });
+
+test('unchanged auto after a full baseline really executes P1 and seals the new selection',async t=>{
+  const inputs={'src/main':'a'},root=temp(t),calls=[];
+  for(let round=0;round<2;round++){
+    const prior=lastRun(root,s.project,'fixture');
+    const request=trigger('auto',prior,inputs);
+    const r=await runSuite(s,{...request,entries:['open'],tests:[],build:'A',drivers:{
+      local:cases=>{
+        calls.push(cases.map(c=>c.id));
+        return new Map([['SHOW',{status:'pass',reason:'visible',evidence:'observed'}]]);
+      }
+    }});
+    r.artifacts={ok:true,after:[],subject:'fixture'};
+    const out=mkdtempSync(join(root,'auto-'));
+    assert.equal(finish({suite:s,run:r,out,prior,inputs,after:inputs,action:'auto'}),0);
+    const saved=JSON.parse(readFileSync(join(out,'run.json'),'utf8'));
+    assert.equal(saved.trigger.why,request.why);
+    assert.equal(saved.plan.mode,round?'quick':'full');
+    assert.equal(saved.plan.effective,round?'standard':'full');
+    assert.deepEqual(saved.plan.ids,['SHOW']);
+    assert.equal(saved.automatedOK,true);
+    if(round)assert.deepEqual(saved.plan.fallback,['quick']);
+  }
+  assert.deepEqual(calls,[['SHOW'],['SHOW']]);
+});
+
+test('release combines an independent check and a single matching manual receipt before sealing',async t=>{
+  const suite=structuredClone(s);
+  suite.cases.push({...suite.cases[0],id:'DEVICE',driver:'manual'});
+  const r=await runSuite(suite,{entries:['open'],build:'A',drivers:{
+    local:()=>new Map([['SHOW',{status:'pass',reason:'visible',evidence:'shown.txt'}]])
+  }});
+  assert.equal(r.complete,false);
+  const {acceptance,receipt}=independent(t,r);
+  r.artifacts={ok:true,after:[],subject:'fixture'};
+  const out=acceptance.evidenceRoot;
+  const raw={project:suite.project,build:r.build,runId:r.id,caseId:'DEVICE',oracle:r.rows[1].oracle,
+    device:'mock device',tester:'QA',actual:'Visible after reopen',status:'pass',time:new Date().toISOString()};
+  const path='device.json',bytes=JSON.stringify(raw);
+  writeFileSync(join(out,path),bytes);
+  const manual={evidenceRoot:out,records:[{...raw,evidence:{path,type:'json',sha256:digest(bytes)}}]};
+  const args={suite,run:r,out,action:'release',inputs:{},after:{},review:receipt,acceptance,manual};
+  assert.equal(finish(args),0);
+  const saved=readFileSync(join(out,'run.json'),'utf8');
+  assert.equal(JSON.parse(saved).rows[1].manual[0].caseId,'DEVICE');
+  assert.equal(r.automated,1);
+  assert.equal(r.complete,true);
+  assert.equal(r.summary.counts.pass,2);
+  assert(readFileSync(join(out,'index.html'),'utf8').includes('mock device'));
+  assert.throws(()=>finish(args),/封存/);
+  assert.equal(readFileSync(join(out,'run.json'),'utf8'),saved);
+});

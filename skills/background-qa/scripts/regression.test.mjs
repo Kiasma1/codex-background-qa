@@ -207,3 +207,40 @@ test('a historical report missing either build cannot establish a red-green tran
   }
   assert.deepEqual(compare(old,fixed).redGreen,['CASE-SAVE']);
 });
+
+test('reject a duplicate test in one case but allow separate oracles on a shared test',async()=>{
+  const s=suite();
+  s.cases[0].tests=['same','same'];
+  assert.throws(()=>validate(s),/Duplicate test/);
+  s.cases[0].tests=s.cases[1].tests=['same'];
+  const result=await runSuite(s,{entries:inventory(s),tests:['same'],build:'shared',drivers:{
+    sample:cases=>new Map(cases.map(c=>[c.id,observed(c.id==='CASE-HISTORY'?'fail':'pass','data')]))
+  }});
+  assert.equal(result.audit.ok,true);
+  assert.deepEqual(result.rows.slice(0,2).map(x=>x.status),['pass','fail']);
+  assert.notEqual(result.rows[0].oracle,result.rows[1].oracle);
+});
+
+test('only an empty unchanged auto selection can widen quick before the driver starts',async()=>{
+  const s=suite();
+  s.bugs=[];
+  s.cases.find(c=>c.priority==='P0').driver='manual';
+  const base={build:'A',mode:'quick',entries:inventory(s),drivers:{}};
+  const requested=await runSuite(s,base);
+  assert.equal(requested.plan.effective,'quick');
+  assert.equal(requested.automated,0);
+  const expanded=await runSuite(s,{...base,autoFallback:true});
+  assert.equal(expanded.plan.effective,'full');
+  assert.deepEqual(expanded.plan.fallback,['quick','standard']);
+  assert.equal(expanded.automated,5);
+  assert.equal(expanded.summary.counts.blocked,5);
+  let calls=0;
+  s.cases[0].priority='P1';
+  const failed=await runSuite(s,{...base,autoFallback:true,drivers:{
+    sample:()=>{calls++;throw Error('No device')}
+  }});
+  assert.equal(calls,1);
+  assert.equal(failed.plan.effective,'standard');
+  assert.equal(failed.summary.counts.blocked,1);
+  assert.equal(failed.automatedOK,false);
+});

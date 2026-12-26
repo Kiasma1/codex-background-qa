@@ -88,6 +88,7 @@ Invoke-QaNode (Join-Path $PSScriptRoot 'selftest.mjs')
 Invoke-QaNode (Join-Path $PSScriptRoot 'regression.test.mjs')
 Invoke-QaNode (Join-Path $PSScriptRoot 'workflow.test.mjs')
 Invoke-QaNode (Join-Path $PSScriptRoot 'evidence.test.mjs')
+Invoke-QaNode (Join-Path $PSScriptRoot 'manual.test.mjs')
 if ($CheckOnly) {
   Invoke-QaNode (Join-Path $PSScriptRoot 'knowledge.test.mjs')
   Invoke-QaNode (Join-Path $PSScriptRoot 'knowledge-backup.test.mjs')

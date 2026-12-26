@@ -161,7 +161,7 @@ export function catalog(root) {
     assert(hash(key),'Invalid project digest');
     for(const [id,a] of Object.entries(profile.adapt??{})){
       assert(patterns.some(p=>p.id===id)&&label(a.feature)&&[a.test,a.expect].every(text),'Invalid adaptation');
-      if(a.binding)assert(label(a.binding.caseId)&&text(a.binding.testName),'Invalid cross-project binding');
+      if(a.binding)assert(label(a.binding.caseId)&&text(a.binding.testName),'Invalid project binding');
     }
   }
   return {patterns,evidence,tax,profiles,reviews,version:digest(JSON.stringify([patterns,evidence,tax,profiles]))};
@@ -202,7 +202,8 @@ export function recommend(db,s,plan,{tags=[],exclude=[],drivers=false}={}) {
     if(!same && matched.length!==p.tags.length)continue;
     const adaptation=profile.adapt?.[p.id];
     const binding=adaptation?.binding;
-    if(binding&&!same&&s.cases.some(c=>c.id===binding.caseId&&c.tests?.includes(binding.testName)))
+    if(binding && !cases.includes(binding.caseId) && byFeature.has(adaptation.feature) &&
+      s.cases.some(c=>c.feature===adaptation.feature && c.id===binding.caseId && c.tests?.includes(binding.testName)))
       cases.push(binding.caseId);
     const affected=(adaptation?plan.impact?.includes(adaptation.feature):p.tags.some(t=>changed.has(t))) ||
       s.cases.some(c=>cases.includes(c.id)&&plan.impact?.includes(c.feature));

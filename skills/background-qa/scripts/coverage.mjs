@@ -43,7 +43,10 @@ export function validate(s){
   }
   for(const c of s.cases) {
     ok(features.has(c.feature)&&text(c.driver)&&/^[a-z][a-z0-9-]*$/.test(c.driver),'Bad case link or driver: '+c.id);
-    if(c.driver==='rust'||c.tests!==undefined) ok(strings(c.tests,1),'Missing exact test: '+c.id);
+    if(c.driver==='rust'||c.tests!==undefined) {
+      ok(strings(c.tests,1),'Missing exact test: '+c.id);
+      unique(c.tests,'test in '+c.id);
+    }
   }
   for (const b of s.bugs) {
     ok(strings(b.cases,1)&&b.cases.every(x=>cases.has(x))&&text(b.source)&&text(b.observed)
@@ -58,7 +61,7 @@ export function inspect(s,observed,tests){
   ok(strings(observed),'Missing observed entry inventory');
   unique(observed,'observed entry');
   const entries=s.features.flatMap(f=>f.entries);
-  const registered=s.cases.flatMap(c=>c.tests??[]);
+  const registered=[...new Set(s.cases.flatMap(c=>c.tests??[]))];
   const problems={
     added:diff(observed,entries),missing:diff(entries,observed),
     noCase:diff(s.features.map(f=>f.id),s.cases.map(c=>c.feature)),
@@ -74,7 +77,19 @@ export function inspect(s,observed,tests){
   return {project:s.project,features:s.features.length,entries:entries.length,cases:s.cases.length,
     bugs:s.bugs.length,testsChecked:tests!==undefined,problems,ok:Object.values(problems).every(a=>!a.length)};
 }
-export function select(s,mode='full',changed=[]){
+function hasAutomation(s,plan){
+  const ids=new Set(plan.ids);
+  return s.cases.some(c=>ids.has(c.id)&&c.driver!=='manual');
+}
+export function select(s,mode='full',changed=[],{autoFallback=false}={}){
+  const selected=selectOnce(s,mode,changed);
+  // Only an unchanged auto run can widen an empty quick plan, before any driver runs.
+  if(!autoFallback||mode!=='quick'||changed.length||hasAutomation(s,selected))return selected;
+  const standard=selectOnce(s,'standard',changed);
+  const next=hasAutomation(s,standard)?standard:selectOnce(s,'full',changed);
+  return {...next,mode,fallback:next.effective==='full'?['quick','standard']:['quick']};
+}
+function selectOnce(s,mode,changed){
   validate(s);
   ok(['quick','standard','full'].includes(mode)&&strings(changed),'Invalid selection');
   const direct=new Set(),unknown=[];

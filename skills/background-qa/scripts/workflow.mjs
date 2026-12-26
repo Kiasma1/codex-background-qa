@@ -5,6 +5,7 @@ import {join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {auditReview} from './evidence.mjs';
+import {applyManual} from './manual.mjs';
 import {compare,saveRun} from './regression.mjs';
 import {dashboard} from './report.mjs';
 import {collectAfterSave} from './knowledge.mjs';
@@ -52,7 +53,7 @@ export function trigger(action,prior,inputs,options={}){
   if(changed.some(f=>f.startsWith('qa/')||f.startsWith('@')||/^(?:.*\/)?tests?[\/.-]/.test(f)))
     return {mode:'full',changed,why:'清单、工具或测试变更'};
   return changed.length?{mode:'standard',changed,why:'按变更与依赖选例'}:
-    {mode:'quick',changed,why:'输入一致，复查核心路径'};
+    {mode:'quick',changed,autoFallback:true,why:'输入一致，复查核心路径'};
 }
 
 // Session-scoped, no installed hooks. Serialize runs, wait for quiet edits, stop on adapter changes.
@@ -86,14 +87,17 @@ export function gate(s,run,acceptance){
   const list=(target,label,ids)=>{if(ids.length)target.push(label+' '+ids.length+' 项（'+ids.slice(0,3).join('、')+(ids.length>3?' 等':'')+'）')};
   const ids=fn=>run.rows.filter(fn).map(r=>r.id);
   list(block,'高风险失败或不稳定',ids(r=>core(r.id)&&['fail','flaky'].includes(r.status)));
-  list(block,'核心或关联变更受阻',ids(r=>['pending','blocked'].includes(r.status)&&
+  list(block,'核心或关联变更受阻',ids(r=>(r.status==='blocked'||(r.status==='pending'&&!r.manual))&&
     (core(r.id)||run.plan.impact.includes(cases.get(r.id)?.feature))));
   list(review,'高风险未测',ids(r=>core(r.id)&&r.status==='untested'));
   list(block,'回归',run.difference?.regressed??[]);
   list(block,'用例移除待核',run.difference?.missing??[]);
   list(review,'两轮结果不稳定',run.difference?.unstable??[]);
   list(review,'自动化未全部通过',ids(r=>r.selected&&cases.get(r.id)?.driver!=='manual'&&r.status!=='pass'));
-  if(!run.automated)review.push('没有自动执行结果');
+  if(run.plan.fallback)notes.push(run.plan.fallback.join('、')+' 未选中自动项，改用 '+run.plan.effective);
+  if(!run.automated)review.push(run.plan.effective==='full'?'全清单没有可执行的自动项':'本轮未选中自动项');
+  if(run.manualIssues?.length)review.push(...run.manualIssues);
+  list(review,'人工证据待核',ids(r=>r.manual&&r.status==='pending'));
   if(!run.complete)review.push('尚有用例未通过或未执行');
   const independent=auditReview(s,run,acceptance);
   for(const item of independent.items) {
@@ -103,9 +107,10 @@ export function gate(s,run,acceptance){
   if(run.difference?.changed.length)notes.push('新增或断言变化 '+run.difference.changed.length+' 项，单独复核');
   return {level:block.length?'block':review.length?'review':'pass',block,review,notes,independent};
 }
-export function finish({suite,run,out,prior,inputs,after,action,why,review,acceptance}){
+export function finish({suite,run,out,prior,inputs,after,action,why,review,acceptance,manual}){
+  if(manual!==undefined)applyManual(suite,run,manual);
   run.inputs=inputs;
-  run.trigger={action,why};
+  run.trigger={action,why:why??run.plan.why};
   run.drift=changes(inputs,after);
   if(run.drift.length)run.automatedOK=run.complete=false;
   if(prior){
@@ -125,7 +130,7 @@ export function finish({suite,run,out,prior,inputs,after,action,why,review,accep
   return exitCode(action,run);
 }
 export function exitCode(action,run){
-  if(!run.automatedOK)return run.summary.counts.fail||run.summary.counts.flaky?1:2;
+  if(!run.automatedOK)return run.rows.some(r=>!r.manual&&['fail','flaky'].includes(r.status))?1:2;
   if(run.gate.level==='block'||(action==='release'&&run.gate.level!=='pass'))return 2;
   return 0;
 }
