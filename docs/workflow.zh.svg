@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="442" viewBox="0 0 1120 442" role="img" aria-labelledby="title summary" xml:lang="zh-CN">
   <title id="title">无打扰式 AI 开发工作流</title>
-  <desc id="summary">工作流包括编码、构建、软件操作、质量测试、修复与交付。后台软件操作使用 CLI、API、MCP 和隔离桌面。Codex Background QA 使用 agent-browser、Midscene.js 和 agent-workspace-windows。</desc>
+  <desc id="summary">工作流包括编码、构建、软件操作、质量测试、修复与交付。后台软件操作使用 CLI、API、MCP 和隔离桌面。Agent Background QA 使用 agent-browser、Midscene.js 和 agent-workspace-windows。</desc>
   <defs>
     <marker id="arr" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M2 1.5 7 5 2 8.5" fill="none" stroke="#849398" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -38,7 +38,7 @@
   <g><rect x="906" y="130" width="204" height="64" rx="16"/><text x="1008" y="169">后台修复与交付</text></g>
   <g><rect x="266" y="248" width="208" height="64" rx="16"/><text x="370" y="287">CLI / API / MCP</text></g>
   <g><rect x="494" y="248" width="168" height="64" rx="16"/><text x="578" y="287">隔离桌面</text></g>
-  <g class="qa"><rect x="693" y="248" width="286" height="64" rx="16"/><text x="836" y="287">Codex Background QA</text></g>
+  <g class="qa"><rect x="693" y="248" width="286" height="64" rx="16"/><text x="836" y="287">Agent Background QA</text></g>
   <g><rect x="361" y="366" width="190" height="64" rx="16"/><text x="456" y="405">agent-browser</text></g>
   <g><rect x="575" y="366" width="176" height="64" rx="16"/><text x="663" y="405">Midscene.js</text></g>
   <g><rect x="794" y="366" width="308" height="64" rx="16"/><text x="948" y="405">agent-workspace-windows</text></g>

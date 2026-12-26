@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="356" viewBox="0 0 1280 356" role="img" aria-labelledby="title desc">
-  <title id="title">Background QA for Codex</title>
+  <title id="title">Background QA for AI agents</title>
   <desc id="desc">A test window and check marks behind the working desktop. Run tests. Keep your desktop.</desc>
   <defs>
     <linearGradient id="base" x2="1" y2=".25"><stop stop-color="#0a1223"/><stop offset="1" stop-color="#122541"/></linearGradient>
@@ -19,12 +19,12 @@
       <path d="M9 16l5 5 10-11"/>
     </g>
     <g font-family="Segoe UI,Arial,sans-serif">
-      <text x="124" y="85" font-size="18" letter-spacing="3.2" font-weight="700" fill="#77f0d6">CODEX SKILL</text>
+      <text x="124" y="85" font-size="18" letter-spacing="3.2" font-weight="700" fill="#77f0d6">AGENT SKILL</text>
       <text x="69" y="188" font-size="80" letter-spacing="-3" font-weight="700" fill="#f4f8ff">Background <tspan fill="#70efd4">QA</tspan></text>
       <text x="74" y="244" font-size="31" font-weight="400" fill="#bdd1e8">Run tests. Keep your desktop.</text>
     </g>
     <g font-family="Consolas,monospace" font-size="18" fill="#91aecf">
-      <text x="75" y="301"><tspan fill="#6aefd2">$</tspan>background-qa</text>
+      <text x="75" y="301"><tspan fill="#6aefd2">node</tspan> install.mjs</text>
     </g>
     <g stroke-width="1.6">
       <rect x="875" y="51" width="307" height="191" rx="17" fill="#11283f" stroke="#47718b"/>

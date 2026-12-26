@@ -4,7 +4,7 @@ import child from 'node:child_process';
 import {homedir} from 'node:os';
 import {createHash, randomUUID} from 'node:crypto';
 import fs,{writeFileSync,existsSync} from 'node:fs';
-import {join,isAbsolute,delimiter} from 'node:path';
+import {join,isAbsolute,delimiter,resolve} from 'node:path';
 
 const query='query($owner:String!,$name:String!){repository(owner:$owner,name:$name){id nameWithOwner isPrivate visibility isArchived isEmpty viewerPermission defaultBranchRef{id name target{... on Commit{oid tree{entries{name type oid object{... on Tree{entries{name oid type}}}}}}}} object(expression:"HEAD:LATEST"){... on Blob{text}}}}';
 const mutation='mutation($input:CreateCommitOnBranchInput!){createCommitOnBranch(input:$input){commit{oid}}}';
@@ -93,10 +93,14 @@ export function retryGitHub(operation){
 }
 
 function github(args,payload){
-  // Only absolute installation directories. Never resolve a project-local gh.exe.
-  const candidates=[join(process.env.ProgramFiles||'C:\\Program Files','GitHub CLI'),
-    ...(process.env.PATH||'').split(delimiter)].filter(p=>isAbsolute(p)&&p.toLowerCase()!==process.cwd().toLowerCase());
-  const exe=candidates.map(dir=>join(dir,'gh.exe')).find(f=>existsSync(f))||join(candidates[0],'gh.exe');
+  // Only use absolute paths. Never execute a project-local CLI.
+  const win=process.platform==='win32';
+  const locations=win?[join(process.env.ProgramFiles||'C:\\Program Files','GitHub CLI'),
+    ...(process.env.PATH||'').split(delimiter)]:['/usr/bin','/usr/local/bin','/opt/homebrew/bin'];
+  const candidates=locations.filter(p=>isAbsolute(p)&&resolve(p).toLowerCase()!==process.cwd().toLowerCase())
+    .map(dir=>join(dir,win?'gh.exe':'gh'));
+  requireSafe(candidates.length,'github-unavailable');
+  const exe=candidates.find(f=>existsSync(f))||candidates[0];
   const r=child.spawnSync(exe,['api','--hostname','github.com',...args,'--input','-'],{
     cwd:homedir(),encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:16*1024*1024,
     env:{...process.env,GH_PROMPT_DISABLED:'1',GH_NO_UPDATE_NOTIFIER:'1',GH_DEBUG:''},

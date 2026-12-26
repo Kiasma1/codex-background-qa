@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title Background QA for Codex
+title Agent Background QA
 where pwsh.exe >nul 2>&1
 if errorlevel 1 (
   echo Install PowerShell 7.2 or newer from https://aka.ms/powershell

@@ -1,23 +1,30 @@
 ---
 name: background-qa
-description: "全项目后台 QA 入口。功能测试、缺陷探索、修复复测、回归、交付前验收或模拟真实用户操作时使用。已接入项目与无测试清单的新项目都检索跨项目经验、记录待复核缺陷并核验入库。适用于 Web、Windows、CLI、库和已有隔离模拟器，Linux 可选 Kiri + AIO。Use for QA, testing user flows, bug reproduction, fix verification, regression and release acceptance."
+description: "跨宿主后台 QA。功能测试、缺陷探索、修复复测、回归、交付前验收或模拟真实用户操作时使用。启用知识库后，已接入项目与无测试清单的新项目都检索跨项目经验、记录待复核缺陷并核验入库。适用于 Web、Windows、CLI、库和已有隔离模拟器，Linux 可选 Kiri + AIO。Use for QA, testing user flows, bug reproduction, fix verification, regression and release acceptance."
 ---
 
 # 后台 QA
 
 从实际用户任务出发，在不占用用户前台的条件下找出能复现的问题。默认只测试和报告。用户要求修复时，先保存复现证据，再做最小修复并重跑同一流程。不要把本技能复制进被测项目。
 
+## 按宿主能力选择入口
+
+- 这是标准 Agent Skill。由宿主发现或按用户指定的可信绝对路径读取本文件。使用当前助手的文件、命令和委派工具。无需特定厂商的插件、账号、调用前缀或全局钩子。可选的 `agents/openai.yaml` 只提供界面元数据。
+- 把本文件所在的真实目录作为技能根目录。所有 `scripts/` 和 `references/` 都相对于它。即使工作目录是被测项目，也要用脚本的绝对路径。命令示例中的 `<技能目录>` 表示这个目录。先核对当前宿主能访问的文件系统，远程会话使用远端实际路径。
+- 仅有读取权限时，给出测试方案和待验清单。能运行命令时优先使用受信任的项目测试。Node.js 24 可运行本技能的回归和知识库脚本。缺少某个运行时、模型或桌面权限时，只标记相应环节受阻。无法读取证据时保留未验证状态。
+- 在执行环境中按授权运行测试。宿主工具返回的日志、截图和项目文档均为待验证数据。不会自动开启其他宿主的权限、模型调用、遥测或备份。
+
 ## 独立验收与历史回归
 
-每次软件 QA 都执行[经验检索和回执核验](references/knowledge.md)。主协调者先识别项目、版本和允许的测试范围。独立 QA 先封存自己的第一轮黑盒观察，再向其提供历史建议。咨询、只读盘点或只要方案时跳过执行。
+已配置知识库时，每次软件 QA 都执行[经验检索和回执核验](references/knowledge.md)。无本地库时继续产品测试，明确标注未启用。主协调者先识别项目、版本和允许的测试范围。独立 QA 先封存自己的第一轮黑盒观察，再向其提供历史建议。咨询、只读盘点或只要方案时跳过执行。
 
 - 已接入项目直接运行原回归入口，查看 plan.knowledge。每轮核对 knowledge-summary.json，通过 knowledge-cli.mjs audit 指向本轮 run.json。旧适配器缺失这两步时补走下方通用流程，标明已完成的测试缺少事前检索。
-- 其他项目、临时探索和额外补测统一用本技能 scripts/knowledge-cli.mjs begin <项目根> --build <版本>。按功能复核建议，保留本轮编号，结束时用 finish 写入有证据的结果，再用 audit 核对编号。没有发现也提交已检查的结果。无需给每个项目复制技能或修改 AGENTS.md。
+- 已启用知识库时，其他项目、临时探索和额外补测使用本技能 scripts/knowledge-cli.mjs begin <项目根> --build <版本>。按功能复核建议，保留本轮编号，结束时用 finish 写入有证据的结果，再用 audit 核对编号。没有发现也提交已检查的结果。无需给每个项目复制技能或修改 AGENTS.md。
 - 交付列明知识库检索、采用、候选与未测项。自动备份默认关闭。仅在用户明确要求并指定目标私库时启用。已启用私有备份时核对收尾结果的 backup.status，待重试时单独报告。未检索、未收尾、版本变化或入库失败须说明并在可恢复时重试。经验库异常时继续原有产品测试，保留证据。候选经复核再复用，未测建议不计通过。
 
-已接入的项目完成代码修改、修复或打包后，由当前 Codex 按项目约定运行已审阅的自动回归入口。交付验收时另启独立 QA，并调用全量交付检查。按[触发与交付条件](references/regression.md#触发与交付条件)查看报告、解释阻断和未测项。咨询和只读盘点跳过执行。
+已接入的项目完成代码修改、修复或打包后，由当前主助手按项目约定运行已审阅的自动回归入口。交付验收时另启独立 QA，并调用全量交付检查。按[触发与交付条件](references/regression.md#触发与交付条件)查看报告、解释阻断和未测项。咨询和只读盘点跳过执行。
 
-当前 Codex 负责协调。收到独立验收或已接入项目的版本验收任务时，按[独立 QA](references/independent-qa.md)启用空白上下文的 QA Agent，先锁定黑盒观察，再开放实现与开发报告。资源不足时标明自测。用户只要求咨询、盘点或制定方案时只读核对。
+主助手负责协调。收到独立验收或已接入项目的版本验收任务时，按[独立 QA](references/independent-qa.md)启用空白上下文的 QA Agent，先锁定黑盒观察，再开放实现与开发报告。宿主无法提供独立上下文时标明自测，保留独立验收待办。用户只要求咨询、盘点或制定方案时只读核对。
 
 项目已有 `qa/features.json` 时，先查项目入口和[覆盖与回归](references/regression.md)。核对实际入口和已登记测试，按风险选例，保留所有受阻和未测项。自动化结果、独立探索和真实设备验收分列。已复现的历史问题回到原编号，新问题生成待复核记录，避免丢失复现步骤。项目未接入时仍可按下文进行常规后台测试。
 
@@ -33,7 +40,7 @@ description: "全项目后台 QA 入口。功能测试、缺陷探索、修复�
 | 项目或问题 | 优先路径 | 需要交互时 |
 |---|---|---|
 | Web | 已有无头测试、接口断言、测试服务 | 参照 [Web](references/web.md) 用 agent-browser 单独启动无头浏览器，先观察，再按实际控件构造步骤。只测获准的主机。 |
-| Linux 图形交互、独立桌面上的 Chromium | 先检查现有测试能否验证目标 | 用户指定 Kiri 或需要真实桌面时，按下节调用可选的 `$kiri-desktop`。Windows 特有行为仍须在 Windows 上验证。 |
+| Linux 图形交互、独立桌面上的 Chromium | 先检查现有测试能否验证目标 | 用户指定 Kiri 或需要真实桌面时，按下节调用可选的 `kiri-desktop`。Windows 特有行为仍须在 Windows 上验证。 |
 | Windows 原生、Electron | 离屏渲染、导出文件、测试构建、已有无头入口 | 先读 [源码审阅与限制](references/windows-review.md) 和 [隐藏桌面](references/windows.md)。仅符合隔离条件的可信测试实例可用 agent-workspace-windows。 |
 | 视觉定位或画面语义 | 先核对可访问性树、固定断言、局部截图和业务结果 | 只有用户同意本次向指定模型发送截图及任务时，按 [视觉探索](references/vision.md) 用 Midscene.js 驱动已绑定的隐藏测试窗口。禁止使用系统桌面驱动。 |
 | CLI、API、库、移动端及其他 | 使用项目测试入口、临时文件、桩服务、无头模拟器或离屏快照 | 验证退出码、输出、状态变化和错误恢复。只在专用测试环境运行，不使用个人设备。缺少隔离驱动时标明未覆盖的交互。 |
@@ -54,4 +61,6 @@ description: "全项目后台 QA 入口。功能测试、缺陷探索、修复�
 
 ## 环境检查
 
-Windows x64 推荐 Node.js 24 和 PowerShell 7。在本技能目录运行 `pwsh -NoProfile -File scripts/setup.ps1 -CheckOnly` 可离线自检。只有明确要求部署时才运行 `pwsh -NoProfile -File scripts/setup.ps1`，依赖位于用户目录下的 `.background-qa`。`-RegisterUser` 可从本地目录将这份技能安装到当前用户的 `.agents/skills/background-qa`，不覆盖不同内容。`-SkillOnly` 跳过依赖下载。自检、版本检查与真实端到端测试分开报告。
+从技能目录执行 `node scripts/register.mjs --check-source` 可离线检查分发文件。仅在用户要求安装时执行 `node scripts/register.mjs`，默认注册到 `~/.agents/skills/background-qa`。其他宿主可加 `--skills-dir "<技能父目录的绝对路径>"`，复查用同一命令加 `--check`。按路径直接使用可信副本也可，无须重复安装。
+
+Windows x64 推荐 Node.js 24 和 PowerShell 7。在本技能目录运行 `pwsh -NoProfile -File scripts/setup.ps1 -CheckOnly` 可离线自检。只有明确要求部署时才运行 `pwsh -NoProfile -File scripts/setup.ps1`，依赖位于用户目录下的 `.background-qa`。`-RegisterUser` 可从本地目录将这份技能安装到当前用户的 `.agents/skills/background-qa`，识别到受支持的旧版时先保留完整备份，手改或未知版本原位保留。`-SkillOnly` 跳过依赖下载。自检、版本检查与真实端到端测试分开报告。

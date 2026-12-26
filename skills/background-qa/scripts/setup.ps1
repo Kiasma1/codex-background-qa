@@ -1,34 +1,13 @@
 #requires -Version 7.0
 # Optional Windows-only runtime provisioning. No admin or service registration.
 [CmdletBinding()]
-param([switch]$RegisterUser, [switch]$SkillOnly, [switch]$CheckOnly)
+param([switch]$RegisterUser, [switch]$SkillOnly, [switch]$CheckOnly, [string]$SkillsDir)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false # Check expected nonzero exits ourselves.
-$src = Split-Path -Parent $PSScriptRoot
+$register = Join-Path $PSScriptRoot 'register.mjs'
 $runtime = Join-Path $HOME '.background-qa'
-$dest = Join-Path $HOME '.agents\skills\background-qa'
 $exeName = 'agent-workspace-windows.exe'
 $hash = 'B440AA2344081D768AC0576DF506E882475BA33566496C35CE8BA18A35DE246E'
-$files = @('SKILL.md','agents/openai.yaml','references/web.md','references/windows.md',
-  'references/vision.md','references/windows-review.md','scripts/setup.ps1','scripts/selftest.mjs',
-  'scripts/web.mjs','scripts/workspace.mjs','scripts/windows.mjs','scripts/vision.mjs','scripts/package-lock.json',
-  'scripts/typex.mjs','scripts/typex_input.py','scripts/coverage.mjs','scripts/regression.mjs',
-  'scripts/regression.test.mjs','scripts/workflow.mjs','scripts/report.mjs','scripts/workflow.test.mjs',
-  'references/independent-qa.md','references/regression.md','references/knowledge.md',
-  'scripts/knowledge.mjs','scripts/knowledge-cli.mjs','scripts/knowledge.test.mjs',
-  'scripts/qa-session.mjs','scripts/knowledge-defaults.json',
-  'scripts/knowledge-backup.mjs','scripts/knowledge-backup.test.mjs')
-function Confirm-SkillFiles([string]$dir) {
-  foreach ($file in $files) {
-    $from = Join-Path $src $file
-    $to = Join-Path $dir $file
-    if (!(Test-Path -LiteralPath $to -PathType Leaf)) { throw "Incomplete skill directory. Missing file: $to" }
-    if ((Get-Item -LiteralPath $to -Force).LinkType -or
-      (Get-FileHash -LiteralPath $from).Hash -ne (Get-FileHash -LiteralPath $to).Hash) {
-      throw "Different skill content. No overwrite: $to"
-    }
-  }
-}
 function Invoke-QaNode {
   & $node @args
   if ($LASTEXITCODE) {throw "Node check failed ($LASTEXITCODE)"}
@@ -101,7 +80,7 @@ if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture
 }
 $node = (Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 if (!$node) {throw 'Missing node.exe. Install Node.js 24 x64 and reopen PowerShell.'}
-Confirm-SkillFiles $src
+Invoke-QaNode $register --check-source
 $bundledLock = Join-Path $PSScriptRoot 'package-lock.json'
 Confirm-QaLock $bundledLock
 Invoke-QaNode -e "const [a,b]=process.versions.node.split('.').map(Number);if (process.arch!=='x64'||!(a>=24 || (a===22 && b>=12)))throw Error('Use Node x64 22.12+ LTS or 24+')"
@@ -116,23 +95,8 @@ if ($CheckOnly) {
 }
 
 if ($RegisterUser) {
-  if (Test-Path -LiteralPath $dest) {
-    if ((Get-Item -LiteralPath $dest -Force).LinkType) { throw 'Existing skill link, not changing it.' }
-    Confirm-SkillFiles $dest
-  } else {
-    $parent=Split-Path -Parent $dest
-    $null = [IO.Directory]::CreateDirectory($parent)
-    $new = Join-Path $parent ('.bgqa-stage-'+[guid]::NewGuid().ToString('N'))
-    foreach ($file in $files) {
-      $to=Join-Path $new $file
-      $null=[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
-      [IO.File]::Copy((Join-Path $src $file),$to,$false)
-    }
-    Confirm-SkillFiles $new
-    [IO.Directory]::Move($new,$dest)
-    Confirm-SkillFiles $dest
-  }
-  Write-Host "Verified user files: $dest"
+  if ($SkillsDir) { Invoke-QaNode $register --skills-dir $SkillsDir }
+  else { Invoke-QaNode $register }
 }
 if ($SkillOnly) { Write-Host 'Skill checks complete. Runtime setup skipped.'; return }
 if ($env:BGQA_RUNTIME -and [IO.Path]::GetFullPath($env:BGQA_RUNTIME) -ne $runtime) {

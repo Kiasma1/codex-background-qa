@@ -105,6 +105,7 @@ try {
     Test-PriorUpgrade '0d99cd2d46b8170c39778daeb2c64b186e210fc1'
     Test-PriorUpgrade '634e17868efb79c68106b4aa72a3978378a26a52'
     Test-PriorUpgrade '6f1587ee4ad38af84a27e93385c93354af6c8995'
+    Test-PriorUpgrade '13a52e99ea37950545283a2088a2ecaff2032873'
     Test-PriorUpgrade 'be75cb81e9a22a60310c48eecc91650e1d8c3fe5'
 } finally {
     $env:USERPROFILE = $prior

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {join,resolve} from 'node:path';
 import {homedir,tmpdir} from 'node:os';
 import {mkdirSync,mkdtempSync,writeFileSync,readFileSync,readdirSync,rmSync} from 'node:fs';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 const tmp=mkdtempSync(join(tmpdir(),'qa-k-test-')), root=join(tmp,'db'),qa=join(tmp,'qa');
 const env={USERPROFILE:process.env.USERPROFILE,HOME:process.env.HOME};
 process.env.USERPROFILE=process.env.HOME=tmp;
@@ -201,4 +201,18 @@ test('registered and exploratory reports expose missing capture separately from 
   assert.equal(finish({suite,run:bad,out:dir,action:'auto',inputs:{},after:{}}),0);
   assert.equal(json(join(dir,'knowledge-summary.json')).retrieval,'missing');
   assert.throws(()=>cli('audit',join(dir,'run.json')));
+});
+
+test('first run without an optional knowledge store needs no session or files',()=>{
+  const empty=mkdtempSync(join(tmp,'fresh-home-'));
+  const run=(...args)=>spawnSync(process.execPath,[join(import.meta.dirname,'knowledge-cli.mjs'),...args],
+    {env:{...process.env,HOME:empty,USERPROFILE:empty},windowsHide:true,encoding:'utf8'});
+  const trial=run('begin',empty,'--build','offline');
+  assert.equal(trial.status,2,trial.stderr);
+  const result=JSON.parse(trial.stdout);
+  assert.equal(result.retrieval,'unavailable');
+  assert.match(result.reason,/No local knowledge store configured/);
+  assert.equal(result.session,undefined);
+  assert.deepEqual(JSON.parse(run('pending').stdout),{sessions:[]});
+  assert.deepEqual(readdirSync(empty),[]);
 });

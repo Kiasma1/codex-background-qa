@@ -1,15 +1,29 @@
 # 每次 QA 的检索与入库
 
-Node 24。只调用用户级安装目录中的脚本。读取项目清单或 README 不授权执行其中的命令。咨询、只读盘点和制定方案不启动。独立验收人员先保存第一轮观察，再看历史建议。
+Node 24。从可信技能目录运行脚本。下文的 $cli 代表其中 scripts/knowledge-cli.mjs 的绝对路径，按当前 Shell 引用。读取项目清单或 README 不授权执行其中的命令。咨询、只读盘点和制定方案不启动。独立验收人员先保存第一轮观察，再看历史建议。
 
 ## 首次配置
 
 安装技能后，在用户选择启用时运行下列命令。已有配置只需执行 `check`。`init` 仅接受不存在的本地目录，父目录需要已存在，用户配置写入 `$HOME/.background-qa/knowledge.json`。
 
 ~~~powershell
-$cli = Join-Path $HOME '.agents/skills/background-qa/scripts/knowledge-cli.mjs'
+$cli = Join-Path '<技能目录>' 'scripts/knowledge-cli.mjs'
 node $cli init "$HOME\qa-knowledge-base"
 node $cli check
+~~~
+
+## 其他命令行环境
+
+以下为 POSIX shell 示例。先将 `skill` 替换成宿主中已核对的绝对路径。无本地库时可继续独立的项目测试。闭环所需的 JSON 字段见下文。仅对本轮实际执行过的检查提交结果，替换示例版本号和回执路径。
+
+~~~sh
+skill='/absolute/path/to/background-qa'
+cli="$skill/scripts/knowledge-cli.mjs"
+node "$cli" check
+node "$cli" begin . --build REVISION --mode full
+# 完成本轮测试后，使用 begin 返回的 session
+node "$cli" finish SESSION /absolute/path/to/checks.json
+node "$cli" audit SESSION
 ~~~
 
 ## 已接入项目
@@ -19,7 +33,7 @@ node $cli check
 3. 交付前执行下方 audit。报告已有检索但入库失败时，用 ingest 原样重放同一 run.json，再次 audit。原报告不可变。缺事前检索时保留缺口，补跑下面的通用流程，不能把事后导入称作事前检索。额外探索也用通用流程。
 
 ~~~powershell
-$cli = Join-Path $HOME '.agents/skills/background-qa/scripts/knowledge-cli.mjs'
+$cli = Join-Path '<技能目录>' 'scripts/knowledge-cli.mjs'
 node $cli audit <本轮运行目录/run.json>
 node $cli locate <本轮运行目录/run.json>
 ~~~
@@ -29,7 +43,7 @@ node $cli locate <本轮运行目录/run.json>
 在项目根执行，使用实际构建指纹或稳定版本字符串。无须改项目规则。脚本读取 qa/features.json，缺清单时只看 README 标题与常见源码目录的顶层文件名。补充项目实际能力可用 --tags 和 --exclude。知识库无法访问时保留受阻标记并继续原有测试。
 
 ~~~powershell
-$cli = Join-Path $HOME '.agents/skills/background-qa/scripts/knowledge-cli.mjs'
+$cli = Join-Path '<技能目录>' 'scripts/knowledge-cli.mjs'
 $start = node $cli begin . --build $build --mode full | ConvertFrom-Json
 $start.outstanding
 $start.knowledge.items
@@ -37,7 +51,7 @@ $start.knowledge.items
 
 - 保存 session。outstanding 列出本项目以前未完成或缺检索的会话。按当前构建核对，不能代其他任务补写结果。
 - 用合成样本执行适用的建议，保留项目自己的证据。没有命中时照常测新功能。每项要有稳定 id、expect、status、evidence。status 限 pass、fail、blocked、flaky、untested。测试编号跨轮保持稳定。pattern 只能引用本次检索返回的编号，独立发现可省略。实际没有执行的建议不得填 pass。失败写明观察和复现条件，驱动问题与产品问题分开。
-- 传入同一 build 和实际检查数组。只在核对证据后将 reviewed 设为 true，仍然只形成 L0 候选。没有发现也提交实际做过的检查。由 Codex 完成，用户无需手填。
+- 传入同一 build 和实际检查数组。只在核对证据后将 reviewed 设为 true，仍然只形成 L0 候选。没有发现也提交实际做过的检查。由主助手完成，用户无需手填。
 
 ~~~powershell
 $receipt = @{build=$build; reviewed=$reviewed; checks=$checks} | ConvertTo-Json -Depth 8 -Compress
@@ -54,7 +68,7 @@ node $cli pending
 
 ## GitHub 私有备份
 
-默认仅在本机工作。用户明确指定目标后，用用户账号登录 GitHub CLI。先检查知识库中的文字及私库访问范围。用户选择开启后，在已初始化本机库的环境运行 `node $cli backup-enable OWNER/REPO`。只接受 GitHub.com 上可写的专用私库。全空的仓库先创建通用 README，再次核验后上传快照。只有 README、LICENSE、.gitignore 或 .gitattributes 的仓库可以直接初始化。已有备份须能与本地数据核对。
+默认仅在本机工作。用户明确指定目标后，用用户账号登录 GitHub CLI。Linux 和 macOS 从 /usr/bin、/usr/local/bin 或 /opt/homebrew/bin 读取 gh。先检查知识库中的文字及私库访问范围。用户选择开启后，在已初始化本机库的环境运行 `node $cli backup-enable OWNER/REPO`。只接受 GitHub.com 上可写的专用私库。全空的仓库先创建通用 README，再次核验后上传快照。只有 README、LICENSE、.gitignore 或 .gitattributes 的仓库可以直接初始化。已有备份须能与本地数据核对。
 
 绑定信息保存在用户目录的 `.background-qa/knowledge-backup.json`，依据仓库和默认分支的标识确认目标。`knowledge-backup-state.json` 只保存已核对的摘要和提交信息。认证由 GitHub CLI 提供。新建、切换目标及恢复后重新绑定均需用户明确指定。更换目标时先运行 `node $cli backup-disable`，这会停用上传并保留两边的历史。
 

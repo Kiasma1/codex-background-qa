@@ -8,6 +8,22 @@ permissions:
   contents: read
 
 jobs:
+  portable-install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Verify portable installation and knowledge sessions
+        run: node --test tests/install.test.mjs skills/background-qa/scripts/knowledge.test.mjs skills/background-qa/scripts/knowledge-backup.test.mjs
   install-and-test:
     runs-on: windows-latest
     timeout-minutes: 12
@@ -17,6 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:

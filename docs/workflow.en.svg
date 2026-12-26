@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="442" viewBox="0 0 1120 442" role="img" aria-labelledby="title summary" xml:lang="en">
   <title id="title">Non-Intrusive Agentic Development</title>
-  <desc id="summary">Coding, builds, app automation, quality assurance, fixes and delivery. App automation uses CLI, API, MCP and isolated desktops. Codex Background QA uses agent-browser, Midscene.js and agent-workspace-windows.</desc>
+  <desc id="summary">Coding, builds, app automation, quality assurance, fixes and delivery. App automation uses CLI, API, MCP and isolated desktops. Agent Background QA uses agent-browser, Midscene.js and agent-workspace-windows.</desc>
   <defs>
     <marker id="arr" markerWidth="10" markerHeight="10" refX="7" refY="5" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M2 1.5 7 5 2 8.5" fill="none" stroke="#849398" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -38,7 +38,7 @@
   <g><rect x="906" y="130" width="204" height="64" rx="16"/><text x="1008" y="169">Fixes and delivery</text></g>
   <g><rect x="266" y="248" width="208" height="64" rx="16"/><text x="370" y="287">CLI / API / MCP</text></g>
   <g><rect x="494" y="248" width="168" height="64" rx="16"/><text x="578" y="287">Isolated desktop</text></g>
-  <g class="qa"><rect x="693" y="248" width="286" height="64" rx="16"/><text x="836" y="287">Codex Background QA</text></g>
+  <g class="qa"><rect x="693" y="248" width="286" height="64" rx="16"/><text x="836" y="287">Agent Background QA</text></g>
   <g><rect x="361" y="366" width="190" height="64" rx="16"/><text x="456" y="405">agent-browser</text></g>
   <g><rect x="575" y="366" width="176" height="64" rx="16"/><text x="663" y="405">Midscene.js</text></g>
   <g><rect x="794" y="366" width="308" height="64" rx="16"/><text x="948" y="405">agent-workspace-windows</text></g>

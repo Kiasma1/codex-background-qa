@@ -109,11 +109,16 @@ function seal(session,root,file){
   return summary;
 }
 export function lifecycle(cmd,arg,other,opts,root){
-  if(cmd==='begin')return start(arg,opts,root);
+  if(cmd==='begin'){
+    if(!root && !existsSync(join(home,'knowledge.json')))
+      return {retrieval:'unavailable',reason:'No local knowledge store configured. Continue product checks without a knowledge session.'};
+    return start(arg,opts,root);
+  }
   if(cmd==='finish'){assert(other,'Provide observations JSON or - for stdin');return seal(arg,root,other);}
   if(cmd==='retry')return seal(arg,root);
   if(cmd==='pending'){
     const sessions=[];
+    if(!existsSync(home))return {sessions};
     for(const f of readdirSync(plain(home,true))){
       if(!f.startsWith('qa-')||!f.endsWith('.start'))continue;
       const session=f.slice(3,-6);

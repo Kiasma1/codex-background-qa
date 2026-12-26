@@ -63,6 +63,7 @@ function response(){
 const faults=[];
 let nextFailure=null,writeCalls=0;
 mock.method(child,'spawnSync',(exe,args,opts)=>{
+  assert.equal(exe.endsWith(process.platform==='win32'?'\\gh.exe':'/gh'),true);
   attempts++;
   if(faults.length)return faults.shift();
   assert.equal(args[2],'github.com');
