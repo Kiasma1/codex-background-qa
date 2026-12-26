@@ -25,6 +25,8 @@ jobs:
           node-version: '24'
       - name: Verify portable installation and knowledge sessions
         run: node --test tests/install.test.mjs "skills/background-qa/scripts/*.test.mjs"
+      - name: Check retrieval evaluation with synthetic examples
+        run: node tests/eval-retrieval.mjs --self-test
   install-and-test:
     runs-on: windows-latest
     timeout-minutes: 12

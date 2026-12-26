@@ -31,6 +31,10 @@
 
 交付时由可信适配器单独提供审阅者、任务、轮次、范围、必验集合和本地证据目录。只有自测、缺失附件或问题未复验时，保留待核或阻断状态。视觉验收单独判定。
 
+适配器把 `trigger` 的完整结果交给 `runSuite`，无变更时快速范围没有自动项才扩大选例。人工项在封存前逐条核验。需要联动评审时，按[导出约定](skills/background-qa/references/regression.md#可选的界面评审交接)传递本地证据，导出不会重复执行或同步入库。
+
+[联合验收与补测约定](docs/review-handoff.md) · [本地联调测试](tests/review-bridge.mjs)
+
 宿主支持独立上下文时，主助手按[独立验收步骤](skills/background-qa/references/independent-qa.md)委派新的 QA Agent。先根据产品要求独立设计测试，记录黑盒观察，再对照实现复验。没有独立子助手时，明确标为自测。项目在自己的 `qa/` 目录登记功能和历史用例，按[接入说明](skills/background-qa/references/regression.md)绑定本项目的可信执行器。清单数据不执行命令，历史失败与本轮结果分列。自动化通过后仍可有手动场景尚未执行。
 
 ## 安装

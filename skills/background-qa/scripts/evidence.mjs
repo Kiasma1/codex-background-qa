@@ -10,7 +10,7 @@ function ensure(ok, message) {
   if (!ok) throw Error(message);
 }
 
-function readLocal(root, path) {
+export function readLocal(root, path) {
   ensure(text(root) && isAbsolute(root) && lstatSync(root).isDirectory(), '证据根目录无效');
   ensure(text(path) && !/[\\:\x00-\x1f]/.test(path), '证据路径无效');
   const parts = path.split('/');

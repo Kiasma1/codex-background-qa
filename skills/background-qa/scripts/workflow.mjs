@@ -1,3 +1,4 @@
+import {inspectProofs} from './export.mjs';
 // The adapter chooses trusted inputs. Neither the suite nor prior evidence can run a command.
 import {createHash} from 'node:crypto';
 import {existsSync,readFileSync,realpathSync,readdirSync,lstatSync,writeFileSync} from 'node:fs';
@@ -99,6 +100,7 @@ export function gate(s,run,acceptance){
   if(run.manualIssues?.length)review.push(...run.manualIssues);
   list(review,'人工证据待核',ids(r=>r.manual&&r.status==='pending'));
   if(!run.complete)review.push('尚有用例未通过或未执行');
+  for(const gap of run.proofs?.gaps??[])review.push(gap.caseId+' 第 '+(gap.attemptIndex+1)+' 次 · '+gap.reason);
   const independent=auditReview(s,run,acceptance);
   for(const item of independent.items) {
     if(item.level!=='pass')(item.level==='block'?block:review).push(item.id+' · '+item.reason+'。'+item.fix);
@@ -107,8 +109,9 @@ export function gate(s,run,acceptance){
   if(run.difference?.changed.length)notes.push('新增或断言变化 '+run.difference.changed.length+' 项，单独复核');
   return {level:block.length?'block':review.length?'review':'pass',block,review,notes,independent};
 }
-export function finish({suite,run,out,prior,inputs,after,action,why,review,acceptance,manual}){
+export function finish({suite,run,out,prior,inputs,after,action,why,review,acceptance,manual,proofs}){
   if(manual!==undefined)applyManual(suite,run,manual);
+  if(proofs)run.proofs=inspectProofs(out,suite,run,proofs);
   run.inputs=inputs;
   run.trigger={action,why:why??run.plan.why};
   run.drift=changes(inputs,after);

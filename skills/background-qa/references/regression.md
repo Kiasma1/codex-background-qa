@@ -78,3 +78,32 @@ findings 自动保留失败步骤、实际结果、证据与关联编号。按�
 运行结果目录包含 run.json 和本地 index.html。打开概览后可按结果查用例，按功能查入口、操作、预期、实际和相对证据路径，按缺陷查历史与本轮，另查版本对照和独立观察。报告保留本地，使用合成数据并先脱敏。
 
 自动化失败退出 1，环境或交付阻断退出 2。高风险失败、核心受阻、回归、清单或构建失配、未处理的高风险发现会阻断。其他未测、证据不足、不稳定或未完成独立验收时保留待验收。普通回归允许自动项通过但仍有待验收项。release 仅在全量通过且独立验收满足约定时退出 0。视觉验收由主助手另核。
+
+## 可选的界面评审交接
+
+只接正式项目回归。在同一个可信运行目录内，为每次自动 pass 或 fail 保存独立的 UTF-8 JSON，令驱动返回的 `evidence` 指向它的相对路径。先由项目断言判定业务结果。建议在封存前启用 `finish({...options, proofs:{contract}})`，无额外断言时传 `proofs:{}`。附件与用例不符会记录在 `run.proofs.gaps` 并使交付待核。未启用时沿用原有回归流程。
+
+下例中 `suite` 是实际执行对象，`c` 是驱动收到的用例，`id,index,build` 来自驱动的第二个参数。`digest` 来自 knowledge.mjs。每次重试使用不同文件名。内容仅保留脱敏观察和必要的断言信息。
+
+```js
+const path = c.id + '-' + index + '.json'
+const observation = {
+  project: suite.project, build, runId: id, suiteHash: digest(JSON.stringify(suite)),
+  caseId: c.id, attemptIndex: index, oracle: digest(JSON.stringify([c, contract?.(c)])),
+  expected: c.expect, actual, status
+}
+saveRun(join(out, path), observation)
+// 把 {status, reason, evidence:path} 放到本次驱动返回的 Map 中。
+```
+
+若没有额外断言，示例的 `contract` 设为 undefined。人工项使用前文的逐条记录及原附件，验收、导出使用同一证据目录。截图和原始日志不放入交换文件。交接前由主助手确认评审方有权读取本次本地证据。
+
+封存后可单独执行下列命令。第二个参数是含 features、cases、bugs 的完整清单，属性顺序与运行时一致。自定义 contract 必须由受信适配器直接调用 `exportReview(out, suite, {project, build, contract})`，out 为绝对路径。
+
+```sh
+node scripts/export.mjs <运行目录> <完整清单.json> --project <项目> --build <构建>
+```
+
+只新增 `suite.snapshot.json` 和 `proof-index.json`，用原字节绑定 `run.json`、清单及附件。阶段内退出 0 表示交换文件齐全，2 表示有逐项缺口，1 表示整包拒绝。导出失败保留封存结果，禁止覆盖冲突文件。旧轮次没有预先绑定的附件摘要时，只能验证交接时的内容。导出不调用验收、不入库、不上传。
+
+在 app-ui-review 的 review.json 中添加 `qa`，使用 `source: "background-qa/regression-v1"`、本轮 `runId` 和逐个指定的 `bindings: [{caseId, frameId}]`。由主助手把可信的项目、构建及运行目录单独提供给评审端。失败、未测与待核状态都要保留。通过行为断言不表示已通过视觉或独立验收。
