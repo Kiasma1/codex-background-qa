@@ -1,4 +1,6 @@
+import {validSourceRecord} from './source-record.mjs';
 // Local data only. Never load commands, modules or file names from suite metadata.
+import {adoptionStats,stability,validSkipped} from './adoption.mjs';
 import {createHash, randomUUID} from 'node:crypto';
 import {existsSync, readFileSync, readdirSync, lstatSync, writeFileSync, linkSync, unlinkSync} from 'node:fs';
 import {homedir} from 'node:os';
@@ -139,10 +141,15 @@ export function catalog(root) {
   assert(tax.schema===1 && unique(tax.categories) && tax.categories.length===16 && schema.additionalProperties===false,'Invalid taxonomy or schema');
   const evidence=json(join(root,'evidence','history.json'));
   const patterns=json(join(root,'patterns','history.json'));
-  const reviews=new Map();
+  const reviews=new Map(),additions=[];
   for(const file of files(join(root,'patterns'))) {
     if(basename(file)==='history.json') continue;
     const r=json(file);
+    if(basename(file).startsWith('E-')){
+      assert(validSourceRecord(basename(file),r),'Invalid evidence addition');
+      additions.push(r);
+      continue;
+    }
     assert(cid(r.candidate)&&basename(file)===r.candidate+'.json' && ['dismiss','link','promote'].includes(r.action),'Invalid review');
     assert(existsSync(join(root,'candidates',r.candidate+'.json')),'Review missing candidate');
     reviews.set(r.candidate,r);
@@ -154,6 +161,29 @@ export function catalog(root) {
   }
   assert(Array.isArray(patterns) && (patterns.length || !Object.keys(evidence).length) && unique(patterns.map(p=>p.id)),'Duplicate or missing pattern');
   for(const p of patterns) validatePattern(p,evidence,tax,schema);
+  // Validate the original grades before applying any additional reviewed evidence.
+  const receipts=new Map();
+  if(additions.length)for(const file of files(join(root,'usage'))){
+    const u=json(file);
+    assert(!receipts.has(u.receipt),'Duplicate source receipt');
+    receipts.set(u.receipt,u);
+  }
+  for(const {target,key,evidence:source} of additions){
+    const runs=source.assets.map(k=>receipts.get(k));
+    assert(runs.every(u=>u?.project===source.project && u.stable===true && u.stale===false && hash(u.build)) &&
+      runs[0].hits.includes(target) && new Set(runs.map(u=>u.build)).size===runs.length,
+      'Missing or invalid source receipts');
+    const p=patterns.find(x=>x.id===target);
+    assert(p && !Object.hasOwn(evidence,key),'Unknown pattern or duplicate evidence');
+    assert(!p.sources.some(k=>evidence[k].project===source.project && evidence[k].level===source.level),
+      'Duplicate project grade');
+    evidence[key]=source;
+    p.sources.push(key);
+    const projects=new Set(p.sources.filter(k=>evidence[k].level==='L3').map(k=>evidence[k].project));
+    if(projects.size>=2)p.level='L4';
+    else if(p.level<source.level)p.level=source.level;
+    validatePattern(p,evidence,tax,schema);
+  }
   assert(unique(patterns.map(p=>digest(p.test+'|'+p.expect))),'Duplicate scenario');
   for(const r of reviews.values()) if(r.action==='link')assert(patterns.some(p=>p.id===r.target),'Invalid review target');
   const profiles=json(join(root,'schemas','profiles.json'));
@@ -164,7 +194,7 @@ export function catalog(root) {
       if(a.binding)assert(label(a.binding.caseId)&&text(a.binding.testName),'Invalid project binding');
     }
   }
-  return {patterns,evidence,tax,profiles,reviews,version:digest(JSON.stringify([patterns,evidence,tax,profiles]))};
+  return {patterns,evidence,tax,profiles,reviews,additions,version:digest(JSON.stringify([patterns,evidence,tax,profiles]))};
 }
 const fold = s => s.toLowerCase().replace(/[_-]/g,' ');
 function tagsFor(signals,data) {
@@ -264,6 +294,13 @@ export function ingest(root,run,db=catalog(root)) {
     typeof run.build==='string' && run.build.trim() && Array.isArray(run.rows) && unique(run.rows.map(r=>r.id)),'Invalid QA run');
   const project=projectKey(run.project), key=digest(project+'|'+run.id), file=join(root,'usage',key+'.json');
   const plan=run.plan?.knowledge;
+  const receipt=digest(JSON.stringify(run));
+  // A retry replays the original receipt even after bindings or evidence have changed.
+  if(existsSync(file)){
+    const prior=json(file);
+    assert(prior.receipt===receipt,'Run ID collision');
+    return {duplicate:true,key,added:0,candidates:prior.candidates.length,backup:syncKnowledge(root)};
+  }
   const stale=!!plan && (plan.version!==db.version || !Array.isArray(plan.items));
   const stable=clean(run)&&!stale, known=new Set(db.patterns.map(p=>p.id));
   const rows=new Map(run.rows.map(r=>[r.id,r]));
@@ -279,6 +316,10 @@ export function ingest(root,run,db=catalog(root)) {
     return e.project===project && e.cases.some(c=>executed(rows.get(c)));
   })||run.rows.some(r=>r.pattern===id&&hash(r.evidenceHash)&&executed(r)));
   const foreignAttempted=attempted.filter(id=>db.patterns.find(p=>p.id===id).sources.every(k=>db.evidence[k].project!==project));
+  // An offline exploration may resume after a catalog change. Only retain skipped
+  // reasons for IDs still in the catalog, without accepting invented IDs.
+  const retrieved=stale&&run.scope==='exploration'?items.map(x=>x.id):hits;
+  assert(validSkipped(run.skipped,retrieved,attempted),'Invalid skipped pattern, reason or adoption');
   const entries=new Map(),candidates=[];
   function add(ref,oracle,signal,pri,related) {
     assert(typeof ref==='string' && ref.trim(),'Missing finding ID');
@@ -301,12 +342,8 @@ export function ingest(root,run,db=catalog(root)) {
     if(typeof f.id==='string'&&f.id.trim())add(f.id,digest('independent'),'independent',f.priority,[]);
   }
   const event={schema:1,key,project,build:digest(run.build),stable,stale,hits,attempted,foreignAttempted,candidates,
-    receipt:digest(JSON.stringify(run))};
-  if(existsSync(file)){
-    const prior=json(file);
-    assert(prior.receipt===event.receipt,'Run ID collision');
-    return {duplicate:true,key,added:0,candidates:prior.candidates.length,backup:syncKnowledge(root)};
-  }
+    receipt};
+  if(run.skipped!==undefined)event.skipped=run.skipped.filter(x=>known.has(x.pattern));
   let added=0;
   for(const c of entries.values())if(publish(join(root,'candidates',c.id+'.json'),c))added++;
   const fresh=publish(file,event);
@@ -342,8 +379,13 @@ export function usageAudit(root,run) {
   }
   if(result.retrieval==='ok' && (event.stale || plan.items.length!==event.hits.length ||
       !plan.items.every(x=>event.hits.includes(x.id))))result.retrieval='stale';
-  return {...result,key,collection:'recorded',ok:result.retrieval==='ok',stable:event.stable,
-    attempted:event.attempted.length,foreignAttempted:event.foreignAttempted?.length??0,
+  assert(validSkipped(event.skipped,event.hits,event.attempted),'Invalid skipped usage');
+  const state=stability(event);
+  const attempted=event.attempted.length;
+  return {...result,key,collection:'recorded',ok:result.retrieval==='ok',stable:event.stable??null,stale:event.stale??null,
+    attempted,foreignAttempted:event.foreignAttempted?.length??null,
+    stableAttempted:state==='unknown'?null:state==='stable'?attempted:0,
+    skipped:event.skipped??null,unknownSkipped:event.hits.length-attempted-(event.skipped?.length??0),
     signals:event.candidates.length,submitted:new Set(event.candidates.map(x=>x.id)).size};
 }
 export function collectAfterSave(run){
@@ -363,8 +405,7 @@ export function collectAfterSave(run){
   }
 }
 export function inspectStore(root,db=catalog(root)) {
-  const candidates=new Map(),usage=[],stats={};
-  for(const p of db.patterns)stats[p.id]={hits:0,attempted:0,confirmed:0};
+  const candidates=new Map(),usage=[],known=new Set(db.patterns.map(p=>p.id));
   for(const file of files(join(root,'candidates'))){
     const c=json(file);
     assert(cid(c.id)&&basename(file)===c.id+'.json'&&hash(c.project)&&hash(c.ref)&&priority(c.priority)&&c.level==='L0','Candidate data');
@@ -375,11 +416,13 @@ export function inspectStore(root,db=catalog(root)) {
     const u=json(file);
     assert(hash(u.key)&&basename(file)===u.key+'.json'&&hash(u.project)&&hash(u.build)&&hash(u.receipt)&&unique(u.hits)&&unique(u.attempted),'Invalid usage');
     for(const x of u.candidates)assert(candidates.get(x.id)?.project===u.project,'Missing candidate');
-    for(const x of u.hits){assert(Object.hasOwn(stats,x),'Unknown pattern');stats[x].hits++;}
-    for(const x of u.attempted){assert(u.hits.includes(x),'Unknown attempt');stats[x].attempted++;}
-    for(const x of u.foreignAttempted??[])assert(u.attempted.includes(x),'Unknown transfer attempt');
+    for(const x of u.hits)assert(known.has(x),'Unknown pattern');
+    for(const x of u.attempted)assert(u.hits.includes(x),'Unknown attempt');
+    assert(unique(u.foreignAttempted??[]) && (u.foreignAttempted??[]).every(x=>u.attempted.includes(x)),'Unknown transfer attempt');
+    assert(validSkipped(u.skipped,u.hits,u.attempted),'Invalid skipped usage');
     usage.push(u);
   }
+  const {adoption,stats}=adoptionStats(db.patterns,usage);
   for(const r of db.reviews.values())if(r.action==='link')stats[r.target].confirmed++;
   const pending=[...candidates.values()].filter(c=>!db.reviews.has(c.id)).map(c=>{
     const events=usage.filter(u=>u.candidates.some(x=>x.id===c.id));
@@ -387,7 +430,7 @@ export function inspectStore(root,db=catalog(root)) {
       signals:[...new Set(events.flatMap(u=>u.candidates.filter(x=>x.id===c.id).map(x=>x.signal)))]};
   });
   return {patterns:db.patterns.length,version:db.version,pending:pending.length,reviewed:db.reviews.size,
-    dismissed:[...db.reviews.values()].filter(r=>r.action==='dismiss').length,runs:usage.length,stats,queue:pending};
+    dismissed:[...db.reviews.values()].filter(r=>r.action==='dismiss').length,runs:usage.length,adoption,stats,queue:pending};
 }
 export function review(root,decision){
   const db=catalog(root);

@@ -92,6 +92,8 @@ Invoke-QaNode (Join-Path $PSScriptRoot 'manual.test.mjs')
 Invoke-QaNode (Join-Path $PSScriptRoot 'export.test.mjs')
 if ($CheckOnly) {
   Invoke-QaNode (Join-Path $PSScriptRoot 'knowledge.test.mjs')
+  Invoke-QaNode (Join-Path $PSScriptRoot 'sources.test.mjs')
+  Invoke-QaNode (Join-Path $PSScriptRoot 'adoption.test.mjs')
   Invoke-QaNode (Join-Path $PSScriptRoot 'knowledge-backup.test.mjs')
   Write-Host 'Local files and offline checks passed. No install requested.'
   return

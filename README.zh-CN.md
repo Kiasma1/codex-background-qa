@@ -35,6 +35,8 @@
 
 [联合验收与补测约定](docs/review-handoff.md) · [本地联调测试](tests/review-bridge.mjs)
 
+采用统计区分稳定、过期和历史未知。可选的[来源复核](skills/background-qa/references/knowledge.md#追加经过复核的独立来源)先预览，核准后再追加。写入新格式前必须升级全部读写、恢复与备份端。
+
 宿主支持独立上下文时，主助手按[独立验收步骤](skills/background-qa/references/independent-qa.md)委派新的 QA Agent。先根据产品要求独立设计测试，记录黑盒观察，再对照实现复验。没有独立子助手时，明确标为自测。项目在自己的 `qa/` 目录登记功能和历史用例，按[接入说明](skills/background-qa/references/regression.md)绑定本项目的可信执行器。清单数据不执行命令，历史失败与本轮结果分列。自动化通过后仍可有手动场景尚未执行。
 
 ## 安装

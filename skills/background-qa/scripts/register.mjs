@@ -11,12 +11,13 @@ const files = [
   'SKILL.md','agents/openai.yaml',
   ...['independent-qa','kiri','setup','knowledge','regression','vision','web','windows-review','windows']
     .map(f => 'references/'+f+'.md'),
-  ...['coverage','evidence','evidence.test','export','export.test','knowledge-backup','knowledge-backup.test','knowledge-cli','knowledge',
+  ...['adoption','adoption.test','source-record','sources','sources.test','coverage','evidence','evidence.test','export','export.test','knowledge-backup','knowledge-backup.test','knowledge-cli','knowledge',
     'knowledge.test','manual','manual.test','qa-session','register','regression','regression.test','report','selftest',
     'typex','vision','web','windows','workflow','workflow.test','workspace'].map(f => 'scripts/'+f+'.mjs'),
   'scripts/knowledge-defaults.json','scripts/package-lock.json','scripts/setup.ps1','scripts/typex_input.py'
 ];
 const legacy = new Map([
+  ['A0D388FA63F93AF83B0338431B57D661E968353340CF83148D57FB56427DBAD3','f7bd815'],
   ['AD871D138D51C52B188A9B68E03D3597588FE90EDFF32E01D41B23F8E1650212','89e253e'],
   ['F6C3654F8F3B4C43B95D032AB33D62E2F7DDE86BFCD6AEECE30511E5511D31BD','178d899'],
   ['3C3FE9E999A581BBF9F97475294A0553A955C356B3C902553193EE3A2D51B62B','82790cd'],

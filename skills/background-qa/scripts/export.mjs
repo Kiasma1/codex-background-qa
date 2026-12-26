@@ -61,8 +61,12 @@ export function inspectProofs(root,suite,run,{contract}={}) {
       if(!['pass','fail'].includes(attempt.status))continue;
       try {
         const entry=proof(root,header,row,c,attemptIndex);
-        if(Object.hasOwn(run,'proofs'))assert(run.proofs?.entries?.some(e=>isDeepStrictEqual(e,entry)),
-          'Changed after sealing');
+        if(Object.hasOwn(run,'proofs')){
+          const same=e=>e.caseId===c.id && e.attemptIndex===attemptIndex;
+          const sealed=run.proofs.entries.filter(same);
+          assert(sealed.length===1 && isDeepStrictEqual(sealed[0],entry) && !run.proofs.gaps.some(same),
+            'Conflicting or changed proof after sealing');
+        }
         entries.push(entry);
       } catch {
         gaps.push({caseId:c.id,attemptIndex,reason:'附件缺失、变化或与本轮断言不符'});

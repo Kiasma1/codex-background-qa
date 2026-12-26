@@ -120,3 +120,14 @@ test('manual records must still match the verified device, tester, timestamp and
   run.rows[0].manual[0].device='other';
   assert.equal(inspectProofs(root,s,run,opts).gaps.length,1);
 });
+
+test('duplicate sealed evidence or an unresolved gap prevents an export claim',async t=>{
+  const {root,run,out}=await simulate(t);
+  out();
+  const entry=run.proofs.entries[0];
+  run.proofs.entries.push(entry);
+  assert.equal(inspectProofs(root,suite,run).gaps.length,1);
+  run.proofs.entries.pop();
+  run.proofs.gaps.push({caseId:entry.caseId,attemptIndex:0});
+  assert.equal(inspectProofs(root,suite,run).entries.length,0);
+});

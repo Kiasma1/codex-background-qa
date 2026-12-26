@@ -173,6 +173,8 @@ Pass the full result of `trigger` to `runSuite` to widen an empty automatic quic
 
 [Coordinating UI and functional checks](docs/review-handoff.md) · [Local integration test](tests/review-bridge.mjs)
 
+Knowledge reports distinguish stable, stale and unknown adoption. The optional [source review](skills/background-qa/references/knowledge.md#追加经过复核的独立来源) command previews a local change before applying it. Upgrade every reader, writer and backup client before adding a source. Older clients cannot read the new records.
+
 After full Windows setup or the [manual browser setup](skills/background-qa/references/web.md), run this browser check from the repository root. It starts a temporary loopback server, saves a synthetic note, reloads the page, verifies the note and closes the test session.
 
 ```powershell
