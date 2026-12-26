@@ -216,3 +216,34 @@ test('first run without an optional knowledge store needs no session or files',(
   assert.deepEqual(JSON.parse(run('pending').stdout),{sessions:[]});
   assert.deepEqual(readdirSync(empty),[]);
 });
+
+test('verify checks an explicitly declared run receipt without weakening byte and section checks',()=>{
+  const project='receipt-demo', dir=mkdtempSync(join(tmp,'receipt-'));
+  mkdirSync(join(dir,'qa'));
+  const run={schema:1,id:'round-1',project,build:'build-1',rows:[{id:'SAVE',status:'fail'}]};
+  const file=join(dir,'run.json'), map=join(dir,'qa','knowledge-links.json');
+  const key=digest(JSON.stringify(run));
+  const local={project,files:{[key]:'run.json'},links:[],pending:[]};
+  const verify=()=>cli('verify',dir);
+  writeFileSync(file,JSON.stringify(run,null,2)+'\n');
+  put(map,local);
+  assert.throws(verify,/Source drift/);
+  local.digestModes={[key]:'run-json-v1'};
+  put(map,local);
+  assert.throws(verify,/receipt/i); // not ingested yet
+  ingest(root,run);
+  assert.equal(verify().files,1);
+  writeFileSync(file,JSON.stringify(run,null,4)+'\r\n');
+  assert.equal(verify().files,1);
+  put(file,{...run,build:'different'});
+  assert.throws(verify);
+  put(file,run);
+  put(map,{...local,project:'other'});
+  assert.throws(verify);
+  put(map,{...local,digestModes:{[key]:'guess'}});
+  assert.throws(verify);
+  put(map,{...local,sections:{[key]:'exported'}});
+  assert.throws(verify);
+  put(map,{...local,digestModes:{}});
+  assert.equal(verify().files,1);
+});

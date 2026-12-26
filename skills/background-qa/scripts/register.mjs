@@ -9,9 +9,9 @@ const source = dirname(import.meta.dirname);
 const name = 'background-qa';
 const files = [
   'SKILL.md','agents/openai.yaml',
-  ...['independent-qa','knowledge','regression','vision','web','windows-review','windows']
+  ...['independent-qa','kiri','setup','knowledge','regression','vision','web','windows-review','windows']
     .map(f => 'references/'+f+'.md'),
-  ...['coverage','knowledge-backup','knowledge-backup.test','knowledge-cli','knowledge',
+  ...['coverage','evidence','evidence.test','knowledge-backup','knowledge-backup.test','knowledge-cli','knowledge',
     'knowledge.test','qa-session','register','regression','regression.test','report','selftest',
     'typex','vision','web','windows','workflow','workflow.test','workspace'].map(f => 'scripts/'+f+'.mjs'),
   'scripts/knowledge-defaults.json','scripts/package-lock.json','scripts/setup.ps1','scripts/typex_input.py'

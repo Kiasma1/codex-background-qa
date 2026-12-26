@@ -29,6 +29,8 @@
 
 项目接入后，主助手在改动完成时执行 `node qa/regression/run.mjs auto`。用 `watch` 监听本次会话，用 `release` 执行交付检查。报告在各项目的 `qa/reports/<本轮>/index.html`。独立 QA 的观察与自动结果分列。详见[触发与交付条件](skills/background-qa/references/regression.md#触发与交付条件)。
 
+交付时由可信适配器单独提供审阅者、任务、轮次、范围、必验集合和本地证据目录。只有自测、缺失附件或问题未复验时，保留待核或阻断状态。视觉验收单独判定。
+
 宿主支持独立上下文时，主助手按[独立验收步骤](skills/background-qa/references/independent-qa.md)委派新的 QA Agent。先根据产品要求独立设计测试，记录黑盒观察，再对照实现复验。没有独立子助手时，明确标为自测。项目在自己的 `qa/` 目录登记功能和历史用例，按[接入说明](skills/background-qa/references/regression.md)绑定本项目的可信执行器。清单数据不执行命令，历史失败与本轮结果分列。自动化通过后仍可有手动场景尚未执行。
 
 ## 安装

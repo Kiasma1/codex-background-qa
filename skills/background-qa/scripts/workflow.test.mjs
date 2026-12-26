@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runSuite,compare} from './regression.mjs';
-import {trigger,gate,exitCode,watch,scan,finish,lastRun} from './workflow.mjs';
+import {trigger,gate,digest,exitCode,watch,scan,finish,lastRun} from './workflow.mjs';
 import {dashboard} from './report.mjs';
 import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
@@ -13,7 +13,7 @@ const review={id:'QA-01',status:'pass',summary:'shown',scope:'view',evidence:'re
 async function run(status='pass',build='A'){
   const r=await runSuite(s,{entries:['open'],tests:[],build,drivers:{
     local:()=>new Map([['SHOW',{status,reason:'visible',evidence:'visible.log'}]])}});
-  r.artifacts={ok:true,subject:'fixture'};
+  r.artifacts={ok:true,after:[],subject:'fixture'};
   r.trigger={why:'test'};
   r.review=structuredClone(review);
   r.gate=gate(s,r);
@@ -24,18 +24,91 @@ function temp(t){
   t.after(()=>rmSync(root,{recursive:true,force:true}));
   return root;
 }
-test('release needs business results plus a complete independent receipt',async()=>{
+function independent(t,r){
+  const evidenceRoot=temp(t),taskId='delivery-42',roundId='QA-01',reviewer='agent-2',scope='view';
+  const acceptance={taskId,roundId,reviewer,scope,independent:true,requiredCases:['SHOW'],evidenceRoot};
+  const {project,build}=r, caseId='SHOW',oracle=r.rows[0].oracle;
+  const observation={project,build,taskId,roundId,reviewer,scope,caseId,oracle,status:'pass',actual:'Shown after reopening'};
+  function proof(path,fields={}){
+    const bytes=JSON.stringify({...observation,...fields});
+    writeFileSync(join(evidenceRoot,path),bytes);
+    return {path,type:'json',sha256:digest(bytes)};
+  }
+  const check={caseId,oracle,status:'pass',evidence:proof('observed.json')};
+  const finding={caseId,oracle,id:'BUG',title:'data',priority:'P0',status:'verified',
+    evidence:proof('retest.json',{findingId:'BUG'})};
+  r.review={project,build,taskId,id:roundId,reviewer,scope,status:'pass',summary:'Shown',checks:[check],findings:[finding]};
+  return {acceptance,receipt:r.review,check,finding,proof};
+}
+test('full release needs an independent task, actual observations and verified retests',async t=>{
+  const r=await run(),{acceptance}=independent(t,r);
+  assert.notEqual(r.id,r.review.id);
+  const out=acceptance.evidenceRoot;
+  assert.equal(finish({suite:s,run:r,out,action:'release',inputs:{},after:{},review:r.review,acceptance}),0);
+  assert.deepEqual(r.gate.independent.items.map(i=>i.level),['pass','pass']);
+  assert(!readFileSync(join(out,'run.json'),'utf8').includes(out));
+  const html=readFileSync(join(out,'index.html'),'utf8');
+  assert(html.includes(r.review.checks[0].evidence.sha256.slice(0,16)));
+  assert(html.includes('Shown after reopening'));
+  r.plan.effective='quick';
+  r.gate=gate(s,r,acceptance);
+  assert.equal(exitCode('release',r),2);
+  assert.equal(exitCode('auto',r),0);
+});
+test('legacy, missing, self-test, unrelated or incomplete independent receipts cannot release',async t=>{
   const r=await run();
-  assert.equal(exitCode('release',r),0);
-  for(const patch of [{evidence:'  '},{summary:''},{build:'B'},{findings:undefined},{status:'pending'}]){
-    r.review={...review,...patch};r.gate=gate(s,r);
+  for(const old of [undefined,review]){
+    r.review=old;r.gate=gate(s,r);
     assert.equal(exitCode('release',r),2);
-    assert.equal(exitCode('run',r),0);
+    assert.equal(exitCode('auto',r),0);
   }
-  for(const status of ['open',undefined,'unknown']){
-    r.review={...review,findings:[{id:'BUG',priority:'P0',status,title:'data'}]};
-    assert.equal(gate(s,r).level,'block');
+  const {acceptance,receipt,check,proof}=independent(t,r);
+  const clean={...receipt,findings:[]};
+  for(const patch of [{scope:'unrelated'},{id:'QA-OTHER'},{taskId:'new'},{reviewer:'developer'},
+    {summary:''},{findings:undefined},{status:'pending'},{checks:[]},{checks:[check,check]},
+    {checks:[{...check,oracle:'wrong'}]},{checks:[{...check,evidence:{...check.evidence,path:'missing.json'}}]},
+    {checks:[{...check,evidence:proof('other.json',{caseId:'OTHER'})}]}]){
+    r.review={...clean,...patch};r.gate=gate(s,r,acceptance);
+    assert.equal(exitCode('release',r),2);
+    assert.equal(exitCode('auto',r),0);
   }
+  r.review=clean;
+  for(const patch of [{independent:false},{requiredCases:[]},{requiredCases:['SHOW','EXTRA']},{requiredCases:['SHOW','SHOW']}]){
+    r.gate=gate(s,r,{...acceptance,...patch});
+    assert.equal(exitCode('release',r),2);
+    assert.equal(exitCode('auto',r),0);
+  }
+  for(const patch of [{project:'Other'},{build:'B'}]){
+    r.review={...clean,...patch};
+    assert.equal(gate(s,r,acceptance).level,'block');
+  }
+});
+test('wrong-project receipts never feed local project findings', async t=>{
+  const r=await run(),{acceptance,receipt}=independent(t,r);
+  const out=acceptance.evidenceRoot;
+  assert.equal(finish({suite:s,run:r,out,action:'release',inputs:{},after:{},
+    review:{...receipt,project:'Other'},acceptance}),2);
+  const saved=JSON.parse(readFileSync(join(out,'run.json'),'utf8'));
+  assert.equal(saved.review,undefined);
+  assert.equal(saved.gate.level,'block');
+  assert(saved.gate.block.some(x=>x.includes('项目')));
+});
+test('a P0 finding needs its own matching retest even when a case has passed',async t=>{
+  const r=await run(),{acceptance,receipt,check,finding,proof}=independent(t,r);
+  for(const patch of [{status:'open'},{status:undefined},{status:'unknown'},{evidence:'not-a-file'},
+    {evidence:{...finding.evidence,path:'missing.json'}},{evidence:check.evidence},
+    {evidence:proof('other.json',{findingId:'OTHER'})},{evidence:proof('stale.json',{findingId:'BUG',build:'B'})}]){
+    r.review={...receipt,findings:[{...finding,...patch}]};
+    r.gate=gate(s,r,acceptance);
+    assert.equal(r.gate.level,'block');
+    assert.equal(exitCode('release',r),2);
+    assert(r.gate.block.some(x=>x.includes('BUG')));
+  }
+  r.review=receipt;
+  writeFileSync(join(acceptance.evidenceRoot,'retest.json'),'{}');
+  assert.equal(gate(s,r,acceptance).level,'block');
+  const failed=await run('fail');
+  assert.equal(exitCode('release',failed),1);
 });
 test('high risk failures and blockers stop delivery, lower priority retains review',async()=>{
   for(const x of ['blocked','pending','fail']){
@@ -43,6 +116,7 @@ test('high risk failures and blockers stop delivery, lower priority retains revi
     assert.equal(r.gate.level,'block');
     assert.equal(exitCode('run',r),x==='fail'?1:2);
     const light=structuredClone(s);light.cases[0].priority='P2';
+    r.suiteHash=digest(JSON.stringify(light));
     assert.equal(gate(light,r).level,'review');
   }
 });

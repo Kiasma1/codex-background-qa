@@ -23,7 +23,7 @@ findings 自动保留失败步骤、实际结果、证据与关联编号。按�
 
 ## 验证入口
 
-执行 `node --test scripts/workflow.test.mjs` 检查触发、判定、证据、报告和停止条件。
+执行 `node --test scripts/workflow.test.mjs scripts/evidence.test.mjs` 检查触发、判定、证据、报告和停止条件。
 
 在技能目录运行 `node --test scripts/regression.test.mjs`。仓库的 tests/independent-fixture.mjs 只在回环地址提供合成页面，协调者把端点和规则给独立 Agent，封存首轮观察后再用 --fixed 新建会话复测。完成后停止自己启动的服务。
 
@@ -38,8 +38,8 @@ findings 自动保留失败步骤、实际结果、证据与关联编号。按�
 | 交付前 | release | 全量执行。主助手另派独立 QA，封存首轮后复核，附对应构建的收据。命令本身不启动 Agent 或发布。 |
 | 排查 | check、plan、run | 核对登记、预览范围、指定选例。 |
 
-项目固定输入路径并从 `scripts/workflow.mjs` 导入 scan、lastRun、trigger、watch、finish。按项目、构建对象区分前次报告。独立回执需含 id、build、scope、summary、evidence、status、findings。独立 QA 签认并核过原始证据才可写 pass。确认关闭的发现需 status 为 verified 并保留复测证据。未完成部分用 pending。快照与工作树分开。输入变更后重新审阅，禁止自动认可新指纹。
+项目固定输入路径并从 `scripts/workflow.mjs` 导入 scan、lastRun、trigger、watch、finish。按项目、构建对象区分前次报告。在 `finish` 前写入 `run.artifacts = {subject, ok, after}`。subject 区分目标，ok 为实测构建指纹是否匹配，after 列出运行结束时发现的构建差异。缺少核对记录时交付待验。交付时给 `finish` 传入协调者核定的 `acceptance` 与独立 QA 的 `review`，按[交付适配器](independent-qa.md#交付适配器)逐项核对。旧版只有摘要或路径的回执不能放行。未完成部分用 pending。快照与工作树分开。输入变更后重新审阅，禁止自动认可新指纹。
 
 运行结果目录包含 run.json 和本地 index.html。打开概览后可按结果查用例，按功能查入口、操作、预期、实际和相对证据路径，按缺陷查历史与本轮，另查版本对照和独立观察。报告保留本地，使用合成数据并先脱敏。
 
-自动化失败退出 1，环境或交付阻断退出 2。高风险失败、核心受阻、回归、清单或构建失配、未处理的高风险发现会阻断。其他未测、证据不足、不稳定或未完成独立验收时保留待验收。普通回归允许自动项通过但仍有待验收项。release 仅在交付条件满足时退出 0。
+自动化失败退出 1，环境或交付阻断退出 2。高风险失败、核心受阻、回归、清单或构建失配、未处理的高风险发现会阻断。其他未测、证据不足、不稳定或未完成独立验收时保留待验收。普通回归允许自动项通过但仍有待验收项。release 仅在全量通过且独立验收满足约定时退出 0。视觉验收由主助手另核。

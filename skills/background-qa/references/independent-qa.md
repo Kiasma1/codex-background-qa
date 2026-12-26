@@ -12,3 +12,42 @@
 - 第一轮预期与不可变数据、首轮结论和证据、独立 QA 标识。
 - 第二轮补测及归因、复现率、历史缺陷编号、复测构建及结果。
 - 结论分开写独立实测、自动化回归和未验证项。只读验收先交回缺陷草案，建库或改动产品按任务授权进行。
+
+## 交付适配器
+
+协调者从宿主核对独立上下文和实际 Agent 标识，预先确定本次任务、轮次、范围和必验用例。项目适配器把这些值作为 `acceptance` 交给 `finish`。不要从待验回执反推约定。下例中的 `evidenceRoot` 是可信本地证据目录的绝对路径，`reviewer` 和 `independent` 来自宿主核对结果。身份或隔离无法确认时设 `independent: false`，本轮只记自测。
+
+```js
+const acceptance = {
+  taskId: 'delivery-42', roundId: 'QA-01', reviewer, independent,
+  scope: 'view', requiredCases: ['SHOW'], evidenceRoot
+};
+```
+
+`review` 由独立 QA 返回。独立轮次可以与自动测试的 `run.id` 不同。让协调者在发起任务时提供同一构建与必验用例的断言指纹，或使用适配器从相同用例与契约生成的指纹。开发结论仍在第一轮封存后开放。下例中 `oracle` 对应本轮 `run.rows` 中 SHOW 的值，`sha256` 由附件原始字节计算。
+
+```js
+const review = {
+  project: 'Synthetic', build: 'A', taskId: 'delivery-42', id: 'QA-01',
+  reviewer, scope: 'view', status: 'pass', summary: '重开后原文可见',
+  checks: [{caseId: 'SHOW', oracle, status: 'pass',
+    evidence: {path: 'proof/show.json', type: 'json', sha256}}],
+  findings: []
+};
+finish({suite, run, out, inputs, after, action: 'release', acceptance, review});
+```
+
+每项使用独立的、已脱敏的 JSON 观察，填写真实值。观察文件中的 `roundId` 与回执的 `id` 对应。示例对象如下。
+
+```js
+{
+  project: 'Synthetic', build: 'A', taskId: 'delivery-42', roundId: 'QA-01',
+  reviewer, scope: 'view', caseId: 'SHOW', oracle, status: 'pass',
+  actual: '关闭并重新打开文档后，正文仍为测试样例 42'
+}
+```
+
+- 必验项全部逐项核对。额外检查同样要有独立证据。禁止重复编号或用一条汇总结论关掉多条检查。
+- 在 `findings` 保留问题的 `id, title, priority, caseId, status` 和复现步骤。关闭时加上本轮 `oracle`，设 `status: 'verified'`，提交同结构的 `evidence`。复测观察文件还要有对应的 `findingId` 和复测后的 `actual`。复测附件不能替代必验项本身。P0、P1 未关闭或缺有效复测证据会阻断交付。
+- 路径相对于可信证据根目录，使用 `/` 分隔，不得越界或经过链接。附件须为非空的 UTF-8 JSON，单个不超过 16 MiB。摘要为小写十六进制 SHA-256。脚本只核验完整性、绑定关系与结构，协调者仍要复核实际观察是否满足业务预期。
+- 参阅本地报告的“独立验收”页和 `run.gate.independent.items`。证据编号取摘要前 16 位，便于定位原附件。未提供附件、摘要不符或缺实际观察时，按对应编号重测并提交新一轮验收。旧报告保持原样。

@@ -43,11 +43,27 @@ function verify(folder,db,root){
   const ids=local.links.map(x=>x.pattern);
   const expected=db.patterns.filter(p=>p.sources.some(k=>db.evidence[k].project===project)).map(p=>p.id);
   assert(ids.length===new Set(ids).size&&expected.every(x=>ids.includes(x)),'Missing project link');
+  // Logical receipts are opt-in. A mismatched file must never fall back to JSON.
+  for(const [key,mode] of Object.entries(local.digestModes??{})) {
+    assert(Object.hasOwn(local.files,key)&&['bytes','run-json-v1'].includes(mode)&&
+      !Object.hasOwn(local.sections??{},key),'Unknown or conflicting digest mode');
+  }
   for(const [key,rel] of Object.entries(local.files)){
     const path=realpathSync(plain(resolve(dir,rel)));
     assert(relative(dir,path).split(sep)[0]!=='..'&&path.startsWith(dir+sep),'Source outside project');
     let data=readFileSync(path);
-    if(local.sections?.[key]){
+    if(local.digestModes?.[key]==='run-json-v1'){
+      const run=JSON.parse(data.toString('utf8'));
+      assert(run.schema===1 && projectKey(run.project)===project && typeof run.id==='string' &&
+        run.id.trim() && Array.isArray(run.rows),'Wrong project or invalid run receipt');
+      const id=digest(project+'|'+run.id);
+      const path=join(plain(join(root,'usage'),true),id+'.json');
+      assert(existsSync(path),'Missing run receipt');
+      const usage=json(path);
+      assert(usage.key===id && usage.project===project && usage.receipt===key &&
+        digest(run.build)===usage.build,'Unmatched run receipt');
+      data=JSON.stringify(run);
+    }else if(local.sections?.[key]){
       const section=local.sections[key];
       assert(/^[a-zA-Z][a-zA-Z0-9]{1,32}$/.test(section),'Invalid section');
       const block=data.toString('utf8').split('const '+section+' = [')[1]?.split('];')[0];

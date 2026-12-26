@@ -4,6 +4,7 @@ import {existsSync,readFileSync,realpathSync,readdirSync,lstatSync,writeFileSync
 import {join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {setTimeout as sleep} from 'node:timers/promises';
+import {auditReview} from './evidence.mjs';
 import {compare,saveRun} from './regression.mjs';
 import {dashboard} from './report.mjs';
 import {collectAfterSave} from './knowledge.mjs';
@@ -74,38 +75,35 @@ export async function watch(readInputs,trusted,{interval=1500,fire,signal}={}){
   }
 }
 
-export function gate(s,run){
+export function gate(s,run,acceptance){
   const block=[],review=[],notes=[];
+  if(run.project!==s.project||run.suiteHash!==digest(JSON.stringify(s)))block.push('项目或测试清单与执行时不符');
   if(!run.audit.ok||run.artifacts?.ok===false||run.artifacts?.after?.length||run.drift?.length)block.push('构建、入口、测试或运行前后指纹不一致');
+  if(run.artifacts?.ok!==true||!Array.isArray(run.artifacts?.after))review.push('请补齐构建及执行后指纹核对记录');
   const cases=new Map(s.cases.map(c=>[c.id,c]));
   const critical=new Set(s.bugs.filter(b=>/^P[01]$/.test(b.priority)).flatMap(b=>b.cases));
-  const core=id=>critical.has(id)||/^P[01]$/.test(cases.get(id).priority);
+  const core=id=>critical.has(id)||/^P[01]$/.test(cases.get(id)?.priority);
   const list=(target,label,ids)=>{if(ids.length)target.push(label+' '+ids.length+' 项（'+ids.slice(0,3).join('、')+(ids.length>3?' 等':'')+'）')};
   const ids=fn=>run.rows.filter(fn).map(r=>r.id);
   list(block,'高风险失败或不稳定',ids(r=>core(r.id)&&['fail','flaky'].includes(r.status)));
   list(block,'核心或关联变更受阻',ids(r=>['pending','blocked'].includes(r.status)&&
-    (core(r.id)||run.plan.impact.includes(cases.get(r.id).feature))));
+    (core(r.id)||run.plan.impact.includes(cases.get(r.id)?.feature))));
   list(review,'高风险未测',ids(r=>core(r.id)&&r.status==='untested'));
   list(block,'回归',run.difference?.regressed??[]);
   list(block,'用例移除待核',run.difference?.missing??[]);
   list(review,'两轮结果不稳定',run.difference?.unstable??[]);
-  list(review,'自动化未全部通过',ids(r=>r.selected&&cases.get(r.id).driver!=='manual'&&r.status!=='pass'));
+  list(review,'自动化未全部通过',ids(r=>r.selected&&cases.get(r.id)?.driver!=='manual'&&r.status!=='pass'));
   if(!run.automated)review.push('没有自动执行结果');
   if(!run.complete)review.push('尚有用例未通过或未执行');
-  const record=run.review;
-  const text=x=>typeof x==='string'&&x.trim().length>0;
-  if(!record||record.build!==run.build||record.status!=='pass'||
-     ![record.id,record.scope,record.evidence,record.summary].every(text)||!Array.isArray(record.findings))
-    review.push('独立验收尚未全部通过');
-  if(Array.isArray(record?.findings))for(const x of record.findings){
-    if(x?.status==='verified'&&text(x.evidence)&&text(x.id)&&text(x.title))continue;
-    (/^P[23]$/.test(x?.priority)?review:block).push([x?.id,x?.title].filter(text).join(' ')||'独立发现尚待确认');
+  const independent=auditReview(s,run,acceptance);
+  for(const item of independent.items) {
+    if(item.level!=='pass')(item.level==='block'?block:review).push(item.id+' · '+item.reason+'。'+item.fix);
   }
-  if(run.plan.effective!=='full')notes.push('本轮按范围选例，未复用旧结果');
+  if(run.plan.effective!=='full')review.push('本轮按范围选例，交付前需全量执行');
   if(run.difference?.changed.length)notes.push('新增或断言变化 '+run.difference.changed.length+' 项，单独复核');
-  return {level:block.length?'block':review.length?'review':'pass',block,review,notes};
+  return {level:block.length?'block':review.length?'review':'pass',block,review,notes,independent};
 }
-export function finish({suite,run,out,prior,inputs,after,action,why,review}){
+export function finish({suite,run,out,prior,inputs,after,action,why,review,acceptance}){
   run.inputs=inputs;
   run.trigger={action,why};
   run.drift=changes(inputs,after);
@@ -114,8 +112,10 @@ export function finish({suite,run,out,prior,inputs,after,action,why,review}){
     run.difference=compare(prior,run);
     run.previous={id:prior.id,build:prior.build,start:prior.start,counts:prior.summary.counts};
   }
-  if(review?.build===run.build)run.review=review;
-  run.gate=gate(suite,run);
+  if(review!==undefined)run.review=review;
+  run.gate=gate(suite,run,acceptance);
+  // A different project/round must not seed this project's knowledge candidates.
+  if(!run.gate.independent.bound)delete run.review;
   saveRun(join(out,'run.json'),run);
   const knowledge=collectAfterSave(run);
   if(!knowledge.ok)console.error('QA knowledge incomplete: '+knowledge.retrieval+' / '+knowledge.collection);
