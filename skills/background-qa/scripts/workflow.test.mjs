@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {runSuite,compare} from './regression.mjs';
 import {trigger,gate,digest,exitCode,watch,scan,finish,lastRun} from './workflow.mjs';
 import {dashboard} from './report.mjs';
-import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,writeFileSync,rmSync,realpathSync,symlinkSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 
@@ -20,7 +20,8 @@ async function run(status='pass',build='A'){
   return r;
 }
 function temp(t){
-  const root=mkdtempSync(join(tmpdir(),'qa-automation-'));
+  // macOS exposes TMPDIR through /var, an alias of /private/var. Resolve only the trusted test base.
+  const root=mkdtempSync(join(realpathSync(tmpdir()),'qa-automation-'));
   t.after(()=>rmSync(root,{recursive:true,force:true}));
   return root;
 }
@@ -228,4 +229,11 @@ test('release combines an independent check and a single matching manual receipt
   assert(readFileSync(join(out,'index.html'),'utf8').includes('mock device'));
   assert.throws(()=>finish(args),/封存/);
   assert.equal(readFileSync(join(out,'run.json'),'utf8'),saved);
+});
+
+test('a linked QA input or report folder is still rejected below the trusted root',t=>{
+  const root=temp(t), folder=mkdtempSync(join(root,'reports-')), alias=join(root,'alias');
+  symlinkSync(folder,alias,process.platform==='win32'?'junction':'dir');
+  assert.throws(()=>scan(root,['alias']),/Linked QA input/);
+  assert.throws(()=>lastRun(alias,'Synthetic','fixture'),/Linked report directory/);
 });
