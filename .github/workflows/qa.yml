@@ -2,6 +2,7 @@ name: Windows QA
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -23,7 +24,7 @@ jobs:
         with:
           node-version: '24'
       - name: Verify portable installation and knowledge sessions
-        run: node --test tests/install.test.mjs skills/background-qa/scripts/knowledge.test.mjs skills/background-qa/scripts/knowledge-backup.test.mjs
+        run: node --test tests/install.test.mjs "skills/background-qa/scripts/*.test.mjs"
   install-and-test:
     runs-on: windows-latest
     timeout-minutes: 12

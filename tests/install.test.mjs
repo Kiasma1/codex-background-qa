@@ -79,6 +79,10 @@ for (const parent of ['.agents/skills', '.claude/skills', '自定义 Host/skill 
     assert.deepEqual(inventory(target), inventory(source));
     const status = node(true, join(target, 'scripts', 'knowledge-cli.mjs'), 'sync-status');
     assert.equal(JSON.parse(status).status, 'disabled');
+    const cli = join(target, 'scripts', 'knowledge-cli.mjs');
+    const store = join(home, 'synthetic');
+    assert.equal(JSON.parse(node(true, cli, 'init', store)).indexed, 0);
+    assert.equal(JSON.parse(node(true, cli, 'check')).patterns, 0);
   });
 }
 
