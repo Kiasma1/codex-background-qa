@@ -58,6 +58,40 @@ function validate(name,data){
   else if(name==='schemas/pattern.schema.json')fields(data,'$schema type required additionalProperties properties');
 }
 
+// Restart from the remote read, never by replaying a write on its own.
+const temporary=()=>Object.assign(Error('github-unavailable'),{transient:true});
+function responseBody(result){
+  if(result.status!==0){
+    const msg=String(result.stderr??'');
+    const http=msg.match(/\bHTTP(?:\/[\d.]+)?\s+(\d{3})\b/i)?.[1];
+    const code=result.error?.code;
+    const interrupted=/\b(?:ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|ENETUNREACH|EHOSTUNREACH|EPIPE|EOF|timed? out|timeout|connection (?:reset|refused|aborted)|network is unreachable|no such host|context deadline exceeded|forcibly closed by the remote host|connection attempt failed|temporary failure in name resolution|error connecting to api\.github\.com)\b/i;
+    const retryable=http ? ['408','500','502','503','504'].includes(http)
+      : interrupted.test(code??'') || interrupted.test(msg);
+    if(retryable && !/authentication|bad credentials|not logged in|permission denied|certificate|rate limit/i.test(msg))throw temporary();
+    throw Error('github-unavailable');
+  }
+  let body;
+  try { body=JSON.parse(result.stdout); }
+  catch {
+    if(!result.stdout?.trim()||!/[}\]]$/.test(result.stdout.trim()))throw temporary();
+    throw Error('github-unavailable');
+  }
+  if(body?.errors?.length && body.errors.every(e=>['INTERNAL','SERVICE_UNAVAILABLE','TIMEOUT'].includes(e.type)))throw temporary();
+  return body;
+}
+export function retryGitHub(operation){
+  for(let retries=0;;retries++){
+    try{
+      const result=operation(retries);
+      return retries?{...result,retries}:result;
+    }catch(error){
+      if(!error.transient||retries===3)throw Object.assign(error,{retries});
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1000*2**retries);
+    }
+  }
+}
+
 function github(args,payload){
   // Only absolute installation directories. Never resolve a project-local gh.exe.
   const candidates=[join(process.env.ProgramFiles||'C:\\Program Files','GitHub CLI'),
@@ -69,8 +103,7 @@ function github(args,payload){
     input:JSON.stringify(payload)
   });
   // Never echo CLI diagnostics, credentials or the request into a project report.
-  requireSafe(r.status===0,'github-unavailable');
-  return JSON.parse(r.stdout);
+  return responseBody(r);
 }
 function graphql(query,variables){
   const response=github(['graphql'],{query,variables});

@@ -60,8 +60,11 @@ function response(){
     defaultBranchRef:remote.size?{id:mode==='new-branch'?'REF_2':'REF_1',name:branch,target:{oid:head,tree:{entries}}}:null,
     object:remote.has('LATEST')?{text:remote.get('LATEST')}:null}};
 }
+const faults=[];
+let nextFailure=null,writeCalls=0;
 mock.method(child,'spawnSync',(exe,args,opts)=>{
   attempts++;
+  if(faults.length)return faults.shift();
   assert.equal(args[2],'github.com');
   if(args.includes('PUT')){
     assert.equal(remote.size,0);
@@ -76,6 +79,7 @@ mock.method(child,'spawnSync',(exe,args,opts)=>{
   if(mode==='offline'||(mode==='lost-ack'&&postRead))return {status:1,stderr:'do not echo this'};
   let data;
   if(query.startsWith('mutation')){
+    writeCalls++;
     const input=variables.input;
     assert.equal(input.branch.id,'REF_1');
     assert.equal(input.expectedHeadOid,head);
@@ -85,6 +89,10 @@ mock.method(child,'spawnSync',(exe,args,opts)=>{
     for(const f of input.fileChanges.additions)remote.set(f.path,Buffer.from(f.contents,'base64').toString());
     head=mutations.toString(16).padStart(40,'0');
     postRead=true;
+    const fault=nextFailure;
+    nextFailure=null;
+    if(fault==='lost-write')return {status:1,stderr:'unexpected EOF'};
+    if(fault==='lost-read')faults.push({status:1,stderr:'TLS handshake timeout'});
     data={createCommitOnBranch:{commit:{oid:head}}};
   }else data=response();
   return {status:0,stdout:JSON.stringify({data})};
@@ -185,6 +193,86 @@ test('unexpected files, raw fields and secret-like values are refused before net
     rmSync(join(root,name));
   }
   assert.equal(attempts,n);
+});
+
+test('temporary failures retry in this QA run with one immutable event and one commit',()=>{
+  const waits=[], start=mutations, size=inspectStore(root).runs;
+  const timer=mock.method(Atomics,'wait',(_a,_b,_c,ms)=>{waits.push(ms);return 'timed-out';});
+  try{
+    faults.push({status:1,stderr:'dial tcp: i/o timeout'},{status:1,stderr:'gh: Bad Gateway (HTTP 502)'},
+      {status:null,error:{code:'ETIMEDOUT'}});
+    const first=collectAfterSave(run('recover-now'));
+    assert.equal(first.ok,true);
+    assert.equal(first.backup.status,'synced');
+    assert.equal(first.backup.retries,3);
+    assert.deepEqual(waits,[1000,2000,4000]);
+    assert.equal(mutations,start+1);
+    assert.equal(inspectStore(root).runs,size+1);
+    assert.equal(ingest(root,run('recover-now')).backup.status,'unchanged');
+  }finally{timer.mock.restore();}
+});
+test('lost write response and failed read-back both recheck the committed snapshot first',()=>{
+  const timer=mock.method(Atomics,'wait',()=> 'timed-out');
+  try{
+    for(const fault of ['lost-write','lost-read']){
+      const start=mutations,n=writeCalls;
+      nextFailure=fault;
+      const event=ingest(root,run(fault));
+      assert.equal(event.backup.retries,1);
+      assert.equal(event.backup.commit,head);
+      assert.equal(event.backup.receipt,remote.get('LATEST').trim());
+      assert.equal(mutations,start+1);
+      assert.equal(writeCalls,n+1);
+    }
+  }finally{timer.mock.restore();}
+});
+test('permanent failures do not retry, persistent outages stop after four attempts',()=>{
+  const timer=mock.method(Atomics,'wait',()=> 'timed-out');
+  const start=mutations,event=run('outage');
+  try{
+    for(const message of ['Bad credentials (HTTP 401)','Forbidden (HTTP 403)','Bad request (HTTP 400)',
+      'conflict (HTTP 409)','certificate error: timeout','rate limit (HTTP 403)']){
+      const n=attempts;
+      faults.push({status:1,stderr:message});
+      const report=ingest(root,event);
+      assert.equal(report.backup.status,'pending');
+      assert.equal(attempts,n+1);
+      assert.equal(timer.mock.calls.length,0);
+    }
+    const n=attempts;
+    faults.push(...Array(4).fill({status:1,stderr:'connection reset by peer'}));
+    const fail=ingest(root,event);
+    assert.equal(fail.backup.status,'pending');
+    assert.equal(fail.backup.retries,3);
+    assert.equal(attempts,n+4);
+    assert.equal(mutations,start);
+    assert.equal(inspectStore(root).runs>0,true);
+    assert.equal(ingest(root,event).backup.status,'synced');
+  }finally{timer.mock.restore();}
+});
+test('a retry revalidates the private target and respects local opt-out',()=>{
+  const start=mutations;
+  const event=run('recheck-target');
+  let optOut=false;
+  const timer=mock.method(Atomics,'wait',()=>{
+    if(optOut)write(settings,{schema:1,enabled:false});
+    else mode='public';
+    return 'timed-out';
+  });
+  try{
+    faults.push({status:1,stderr:'HTTP 503'});
+    const blocked=ingest(root,event);
+    assert.equal(blocked.backup.reason,'repository-blocked');
+    assert.equal(blocked.backup.retries,1);
+    mode='normal';optOut=true;
+    const n=attempts;
+    faults.push({status:1,stderr:'HTTP 504'});
+    const paused=ingest(root,event);
+    assert.equal(paused.backup.status,'pending');
+    assert.equal(attempts,n+1);
+    assert.equal(mutations,start);
+  }finally{timer.mock.restore();write(settings,config);mode='normal';}
+  assert.equal(ingest(root,event).backup.status,'synced');
 });
 
 test('enable requires a valid, writable private destination, without silently switching',()=>{

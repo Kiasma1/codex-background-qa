@@ -116,7 +116,9 @@ node $cli sync-status
 
 Backups include redacted scenarios, evidence digests, candidates, usage records, categories, matching rules and fixtures. Raw project reports, screenshots, source code, user settings and credentials stay local. GitHub CLI manages authentication. Check access to your private repository before enabling uploads.
 
-If GitHub is unavailable, local results are preserved. An enabled backup marked `pending` retries on the next recorded run. Uploads stop if the repository becomes public, the destination changes or remote records conflict. To restore, download the snapshot named by `LATEST` from `archive/` and run `node $cli restore <snapshot.json> <new-folder>` followed by `node $cli check --root <new-folder>`. The active store stays unchanged.
+**Temporary connection failures retry during the same QA run.** On a timeout, interrupted connection or temporary GitHub service error, enabled backups wait 1, 2 and 4 seconds before up to three additional attempts. Each attempt checks the private repository and remote snapshot first. If the commit succeeded but the response was lost, verification completes without another write.
+
+Local results are preserved. If retries run out, the backup remains `pending`. Run `node $cli sync` immediately or let the next recorded run catch up. Fix authentication and permission errors before retrying. Uploads stop if the repository becomes public, the destination changes or remote records conflict. To restore, download the snapshot named by `LATEST` from `archive/` and run `node $cli restore <snapshot.json> <new-folder>` followed by `node $cli check --root <new-folder>`. The active store stays unchanged.
 
 ## Non-Intrusive Agentic Development
 

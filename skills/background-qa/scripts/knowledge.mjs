@@ -3,7 +3,7 @@ import {createHash, randomUUID} from 'node:crypto';
 import {existsSync, readFileSync, readdirSync, lstatSync, writeFileSync, linkSync, unlinkSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {isAbsolute, join, resolve, basename,relative,sep} from 'node:path';
-import {bindRepository,reconcile,saveState} from './knowledge-backup.mjs';
+import {bindRepository,reconcile,saveState,retryGitHub} from './knowledge-backup.mjs';
 
 export const digest = value => createHash('sha256').update(value).digest('hex');
 export const assert = (ok, reason) => { if (!ok) throw Error(reason); };
@@ -93,20 +93,27 @@ export function syncKnowledge(root,mode='auto',binding){
     inspectStore(root);
     assert(snapshot(root).receipt===receipt,'store-changed');
     backup(root,data);
-    const result=reconcile(config,{receipt,content:data.content},id=>{
+    const previous=id=>{
       const path=join(root,'archive',id+'.json');
       assert(existsSync(path),'remote-conflict');
       const prev=json(path);
       assert(prev.receipt===id && digest(JSON.stringify(prev.content))===id,'remote-conflict');
       return {receipt:id,content:prev.content};
-    },undefined,mode==='enable');
+    };
+    const result=retryGitHub(retries=>{
+      if(retries){
+        assert(root===configured() && (binding||JSON.stringify(json(settings))===JSON.stringify(config)),'invalid-configuration');
+        assert(snapshot(root).receipt===receipt,'store-changed');
+      }
+      return reconcile(config,{receipt,content:data.content},previous,undefined,mode==='enable');
+    });
     saveState(ack,{schema:1,key,receipt,commit:result.commit});
     return {...result,receipt};
   }catch(e){
     const reason=['repository-blocked','remote-conflict','unsafe-data','verify-failed','github-unavailable',
       'invalid-configuration','store-changed'].includes(e.message)?e.message:'local-check-failed';
     console.error('Private QA backup pending ('+reason+'). '+(mode==='enable'?'Check the destination and retry backup-enable.':'Run knowledge-cli.mjs sync to retry.'));
-    return {status:'pending',reason,receipt};
+    return {status:'pending',reason,receipt,retries:e.retries??0};
   }
 }
 
