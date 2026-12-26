@@ -101,6 +101,7 @@ try {
     Add-Content -LiteralPath $doc -Value 'Local edit for preservation test.'
     Assert-InstallRefused $target
     Write-Host 'PASS: clean installation, reinstall, local edit protection.'
+    Test-PriorUpgrade 'c49bb8acd98d7621f1294b9b8cb4c3fd64789ea6'
     Test-PriorUpgrade '9d47146cab36df885eb178d11e93b8a7a8d01e6e'
     Test-PriorUpgrade '0d99cd2d46b8170c39778daeb2c64b186e210fc1'
     Test-PriorUpgrade '634e17868efb79c68106b4aa72a3978378a26a52'

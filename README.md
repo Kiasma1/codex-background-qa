@@ -167,6 +167,14 @@ Suppose you’re editing a document while your agent checks whether exporting tw
 
 For connected projects, the agent runs the reviewed project adapter after edits and builds. Use `node qa/regression/run.mjs auto` for change-based selection, `watch` for session-only monitoring, and `release` for a full delivery check. Each run creates an offline HTML report and a JSON receipt. Independent acceptance is coordinated separately.
 
+For release checks, the trusted [adapter](skills/background-qa/references/regression.md) must provide the expected reviewer, task, round, scope, required cases and local evidence directory independently of the receipt. A self-test, missing proof or unresolved finding keeps the release pending or blocked. Visual acceptance remains a separate decision.
+
+Pass the full result of `trigger` to `runSuite` to widen an empty automatic quick selection. Manual results are verified one case at a time before sealing. For optional local UI review, see [proof export](skills/background-qa/references/regression.md#可选的界面评审交接). An export never starts another run or syncs a knowledge store.
+
+[Coordinating UI and functional checks](docs/review-handoff.md) · [Local integration test](tests/review-bridge.mjs)
+
+Knowledge reports distinguish stable, stale and unknown adoption. The optional [source review](skills/background-qa/references/knowledge.md#追加经过复核的独立来源) command previews a local change before applying it. Upgrade every reader, writer and backup client before adding a source. Older clients cannot read the new records.
+
 After full Windows setup or the [manual browser setup](skills/background-qa/references/web.md), run this browser check from the repository root. It starts a temporary loopback server, saves a synthetic note, reloads the page, verifies the note and closes the test session.
 
 ```powershell

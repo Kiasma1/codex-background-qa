@@ -22,9 +22,10 @@ export function combine(id,observations) {
   return {id,status,attempts};
 }
 // Invocation always comes from a reviewed adapter. Suite data never supplies commands.
-export async function runSuite(s,{build,entries,tests,drivers,mode='full',changed=[],repeat=1,contract}){
+export async function runSuite(s,{build,entries,tests,drivers,mode='full',changed=[],repeat=1,contract,autoFallback,why}){
   if(!validText(build)||!Number.isInteger(repeat)||repeat<1||repeat>3)throw Error('Bad build or repeat count');
-  const audit=inspect(s,entries,tests),plan=select(s,mode,changed);
+  const audit=inspect(s,entries,tests),plan=select(s,mode,changed,{autoFallback});
+  if(validText(why))plan.why=why;
   const selected=new Set(plan.ids),start=new Date().toISOString();
   const groups=new Map(),samples=new Map(s.cases.map(c=>[c.id,[]]));
   const oracles=Object.fromEntries(s.cases.map(c=>[c.id,hash([c,contract?.(c)])]));
@@ -47,13 +48,18 @@ export async function runSuite(s,{build,entries,tests,drivers,mode='full',change
     for(const c of cases)samples.get(c.id).push(results.get(c.id)??block('Driver returned no observation'));
   }
   const rows=s.cases.map(c=>({...combine(c.id,samples.get(c.id)),oracle:oracles[c.id],selected:selected.has(c.id)}));
+  const run={schema:1,id,project:s.project,build,suiteHash:hash(s),start,end:new Date().toISOString(),audit,plan,rows};
+  return {...run,...summarize(s,run)};
+}
+// A validated manual observation contributes to the same totals, bugs and findings as a driver.
+export function summarize(s,{rows,id,build,audit}){
   const byId=new Map(rows.map(r=>[r.id,r]));
   const bugs=s.bugs.map(b=>{
     const states=b.cases.map(c=>byId.get(c).status);
     return {id:b.id,origin:b.origin,proof:b.proof,cases:b.cases,
       status:['fail','flaky','blocked','pending','untested'].find(x=>states.includes(x))??'pass'};
   });
-  const automated=s.cases.filter(c=>selected.has(c.id)&&c.driver!=='manual');
+  const automated=s.cases.filter(c=>c.driver!=='manual'&&byId.get(c.id).selected);
   const summary=coverage(s,rows);
   const findings=s.cases.flatMap(c=>{
     const row=byId.get(c.id);
@@ -62,8 +68,7 @@ export async function runSuite(s,{build,entries,tests,drivers,mode='full',change
     return [{caseId:c.id,linked,action:row.status==='flaky'?'investigate':linked.length?'review-recurrence':'triage',
       title:c.title,priority:c.priority,steps:c.steps,expect:c.expect,observed:row.attempts,build,runId:id}];
   });
-  return {schema:1,id,project:s.project,build,suiteHash:hash(s),start,end:new Date().toISOString(),
-    audit,plan,summary,automated:automated.length,bugs,rows,findings,
+  return {summary,automated:automated.length,bugs,findings,
     automatedOK:audit.ok&&automated.length>0&&automated.every(c=>byId.get(c.id).status==='pass'),
     complete:audit.ok&&summary.counts.pass===s.cases.length};
 }

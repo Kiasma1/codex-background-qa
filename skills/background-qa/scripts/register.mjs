@@ -9,14 +9,20 @@ const source = dirname(import.meta.dirname);
 const name = 'background-qa';
 const files = [
   'SKILL.md','agents/openai.yaml',
-  ...['independent-qa','knowledge','regression','vision','web','windows-review','windows']
+  ...['independent-qa','kiri','setup','knowledge','regression','vision','web','windows-review','windows']
     .map(f => 'references/'+f+'.md'),
-  ...['coverage','knowledge-backup','knowledge-backup.test','knowledge-cli','knowledge',
-    'knowledge.test','qa-session','register','regression','regression.test','report','selftest',
+  ...['adoption','adoption.test','source-record','sources','sources.test','coverage','evidence','evidence.test','export','export.test','knowledge-backup','knowledge-backup.test','knowledge-cli','knowledge',
+    'knowledge.test','manual','manual.test','qa-session','register','regression','regression.test','report','selftest',
     'typex','vision','web','windows','workflow','workflow.test','workspace'].map(f => 'scripts/'+f+'.mjs'),
   'scripts/knowledge-defaults.json','scripts/package-lock.json','scripts/setup.ps1','scripts/typex_input.py'
 ];
 const legacy = new Map([
+  ['CB24CAE8D7DD0DC6A7BF7BD31A4F912A5B9B92CB1149F239909999846226B96A','10c97b1'],
+  ['A0D388FA63F93AF83B0338431B57D661E968353340CF83148D57FB56427DBAD3','f7bd815'],
+  ['AD871D138D51C52B188A9B68E03D3597588FE90EDFF32E01D41B23F8E1650212','89e253e'],
+  ['F6C3654F8F3B4C43B95D032AB33D62E2F7DDE86BFCD6AEECE30511E5511D31BD','178d899'],
+  ['3C3FE9E999A581BBF9F97475294A0553A955C356B3C902553193EE3A2D51B62B','82790cd'],
+  ['915ABD3E4224EF0E82CFEA558ED6E62C08A413BE98873842701B38B2D5D00EBD','c49bb8a'],
   ['ECE2C3D761FD79B2AA3CCB0B11896CA6D1A8D7F7D2513BDE8ADA8CDB7E6EA991','13a52e9'],
   ['FB56FC403150CBEC374A4734F88D2013F75B9E02D2648B769C65A94DF6810975','be75cb8'],
   ['9FECB97FEA0DAB68D1465682973F6269148014D2A5D6BF01171BB7A006FBE436','windows-retry-preview'],

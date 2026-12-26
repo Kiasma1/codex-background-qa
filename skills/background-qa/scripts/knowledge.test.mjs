@@ -216,3 +216,75 @@ test('first run without an optional knowledge store needs no session or files',(
   assert.deepEqual(JSON.parse(run('pending').stdout),{sessions:[]});
   assert.deepEqual(readdirSync(empty),[]);
 });
+
+test('verify checks an explicitly declared run receipt without weakening byte and section checks',()=>{
+  const project='receipt-demo', dir=mkdtempSync(join(tmp,'receipt-'));
+  mkdirSync(join(dir,'qa'));
+  const run={schema:1,id:'round-1',project,build:'build-1',rows:[{id:'SAVE',status:'fail'}]};
+  const file=join(dir,'run.json'), map=join(dir,'qa','knowledge-links.json');
+  const key=digest(JSON.stringify(run));
+  const local={project,files:{[key]:'run.json'},links:[],pending:[]};
+  const verify=()=>cli('verify',dir);
+  writeFileSync(file,JSON.stringify(run,null,2)+'\n');
+  put(map,local);
+  assert.throws(verify,/Source drift/);
+  local.digestModes={[key]:'run-json-v1'};
+  put(map,local);
+  assert.throws(verify,/receipt/i); // not ingested yet
+  ingest(root,run);
+  assert.equal(verify().files,1);
+  writeFileSync(file,JSON.stringify(run,null,4)+'\r\n');
+  assert.equal(verify().files,1);
+  put(file,{...run,build:'different'});
+  assert.throws(verify);
+  put(file,run);
+  put(map,{...local,project:'other'});
+  assert.throws(verify);
+  put(map,{...local,digestModes:{[key]:'guess'}});
+  assert.throws(verify);
+  put(map,{...local,sections:{[key]:'exported'}});
+  assert.throws(verify);
+  put(map,{...local,digestModes:{}});
+  assert.equal(verify().files,1);
+});
+
+test('reviewed bindings count local and foreign adoption only for a matching executed case',async()=>{
+  const {registerSuite,usageAudit}=await import('./knowledge.mjs');
+  const feature={id:'DOC',title:'File',entries:['edit'],sources:['a.js'],related:[]};
+  const item={id:'NEW',title:'Reopen',priority:'P1',feature:'DOC',driver:'local',
+    tests:['submit-new'],steps:['save','reload'],expect:'same document'};
+  const run=async(project,...statuses)=>{
+    const suite=registerSuite({schema:1,project,features:[feature],cases:[item],bugs:[]});
+    const r=await runSuite(suite,{build:'build1',entries:['edit'],tests:item.tests,repeat:statuses.length,
+      drivers:{local:(_,{index})=>new Map([['NEW',{status:statuses[index],reason:'reload',evidence:'demo.json'}]])}});
+    r.artifacts={ok:true,after:[]};r.drift=[];
+    ingest(root,r);
+    return r;
+  };
+  await run('EditorA','fail');
+  const candidate=inspectStore(root).queue.find(c=>c.project===digest('EditorA')).id;
+  const {pattern:{id}}=review(root,{candidate,reviewed:true,action:'promote',origin:'product',
+    category:'Group 1',priority:'P1',tags:['file'],title:'Stale file',test:'Save and reopen',expect:item.expect,scope:'editor'});
+  const file=join(root,'schemas/profiles.json'), before=json(file);
+  try {
+    for(const [project,statuses,attempted,foreign,featureId='DOC',name='submit-new'] of [
+      ['EditorA',['pass'],1,0],['EditorB',['pass'],1,1],['EditorB',['blocked'],0,0],
+      ['EditorA',['pass','fail'],1,0],['EditorB',['fail'],1,1],
+      ['EditorA',['pass'],0,0,'OTHER'],['EditorB',['pass'],0,0,'DOC','wrong-test']
+    ]){
+      put(file,{[digest(project)]:{adapt:{[id]:{feature:featureId,test:'Save',expect:item.expect,
+        binding:{caseId:item.id,testName:name}}}}});
+      const r=await run(project,...statuses);
+      const hit=r.plan.knowledge.items.find(x=>x.id===id);
+      assert.deepEqual(hit.cases,featureId==='DOC'&&name==='submit-new'?['NEW']:[]);
+      const audit=usageAudit(root,r);
+      assert.deepEqual([audit.ok,audit.attempted,audit.foreignAttempted],[true,attempted,foreign]);
+      assert.equal(ingest(root,r).duplicate,true);
+    }
+    const db=catalog(root), p=db.patterns.find(p=>p.id===id);
+    db.evidence[p.sources[0]].cases=['NEW'];
+    db.profiles[digest('EditorA')]={adapt:{[id]:{feature:'DOC',binding:{caseId:'NEW',testName:'submit-new'}}}};
+    const plan=recommend(db,{project:'EditorA',features:[feature],cases:[item]},{ids:['NEW'],effective:'full'});
+    assert.deepEqual(plan.items.find(x=>x.id===id).cases,['NEW']);
+  } finally {put(file,before);}
+});

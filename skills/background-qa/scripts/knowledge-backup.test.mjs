@@ -19,7 +19,7 @@ after(()=>{
 });
 const {folders,backup,configureBackup,collectAfterSave,inspectStore,ingest,syncKnowledge,digest,catalog}=await import('./knowledge.mjs');
 const {lifecycle}=await import('./qa-session.mjs');
-const {saveState}=await import('./knowledge-backup.mjs');
+const {saveState,reconcile}=await import('./knowledge-backup.mjs');
 const config={schema:1,enabled:true,root,repository:'example/private-db',repositoryId:'R_1'};
 const format=value=>JSON.stringify(value,null,2)+'\n';
 const write=(path,v)=>writeFileSync(path,format(v));
@@ -335,4 +335,69 @@ test('bare private repository gets a generic first commit, verified snapshot and
   const n=attempts;
   assert.equal(syncKnowledge(root,'verify').status,'disabled');
   assert.equal(attempts,n);
+});
+
+const target='K-SAMPLE';
+const evidence={project:digest('another-project'),ref:digest('CASE'),cases:['CASE'],verifiedCases:['CASE'],
+  assets:[digest('run1'),digest('run2')],level:'L3'};
+const key=digest(JSON.stringify(['source-v1',target,evidence.project,evidence.level]));
+const addition={schema:1,action:'add-evidence',target,reviewer:digest('someone'),key,evidence};
+const evidencePath='patterns/E-'+key+'.json';
+
+test('an older backup accepts a new evidence record once and blocks conflicting changes',t=>{
+  // Start from the original snapshot even when running only this test.
+  const saved=new Map(remote);
+  t.after(()=>{
+    rmSync(join(root,evidencePath),{force:true});
+    remote.clear();
+    for(const [p,v] of saved)remote.set(p,v);
+  });
+  remote.clear();
+  for(const [p,v] of snap.content)remote.set(p,format(v));
+  remote.set('archive/'+snap.receipt+'.json',format(snap));
+  remote.set('LATEST',snap.receipt+'\n');
+  const sync=()=>syncKnowledge(root,'verify',{...config,branchId:'REF_1'});
+  const start=writeCalls;
+  for(const [i,receipt] of evidence.assets.entries()){
+    const project=evidence.project, key=digest(project+'|run'+(i+1));
+    const path='usage/'+key+'.json';
+    store(path,{schema:1,key,project,build:digest('build'+(i+1)),stable:true,stale:false,
+      hits:[target],attempted:[target],foreignAttempted:[target],candidates:[],receipt});
+    t.after(()=>rmSync(join(root,path),{force:true}));
+  }
+  store(evidencePath,addition);
+
+  // An out-of-band file on the old remote cannot be absorbed or overwritten.
+  const changed={...addition,reviewer:digest('another-reviewer')};
+  remote.set(evidencePath,format(changed));
+  assert.equal(sync().reason,'remote-conflict');
+  assert.equal(writeCalls,start);
+  assert.equal(remote.get(evidencePath),format(changed));
+  remote.delete(evidencePath);
+
+  const result=sync();
+  assert.equal(result.status,'synced');
+  assert.equal(remote.get(evidencePath),format(addition));
+  assert.equal(remote.get('LATEST'),result.receipt+'\n');
+  const archive=JSON.parse(remote.get('archive/'+result.receipt+'.json'));
+  assert.deepEqual(new Map(archive.content).get(evidencePath),addition);
+  assert.equal(sync().status,'unchanged');
+  assert.equal(writeCalls,start+1);
+
+  // A different but well-formed local record under the same key is immutable.
+  store(evidencePath,changed);
+  assert.equal(sync().reason,'remote-conflict');
+  assert.equal(writeCalls,start+1);
+  assert.equal(remote.get(evidencePath),format(addition));
+  assert.equal(remote.get('LATEST'),result.receipt+'\n');
+});
+
+test('extra private fields on evidence records are rejected before any transport call',()=>{
+  // Exercise the transport validator independently of catalog validation.
+  for(const record of [{...addition,notes:'private observation'},
+    {...addition,evidence:{...evidence,notes:'private observation'}}]){
+    const content=[...snap.content,[evidencePath,record]];
+    const snapshot={content,receipt:digest(JSON.stringify(content))};
+    assert.throws(()=>reconcile(config,snapshot,()=>snap,()=>assert.fail('unexpected request')),/unsafe-data/);
+  }
 });

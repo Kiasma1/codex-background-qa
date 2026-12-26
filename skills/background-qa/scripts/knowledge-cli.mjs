@@ -1,3 +1,4 @@
+import {addSource,verifySources} from './sources.mjs';
 import {homedir} from 'node:os';
 import {join,resolve,relative,sep} from 'node:path';
 import {parseArgs} from 'node:util';
@@ -6,7 +7,7 @@ import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
 import {projection,lifecycle} from './qa-session.mjs';
 import {folders,backup,syncKnowledge,configureBackup,catalog,configured,projectKey,digest,ingest,inspectStore,json,plain,review,assert,publish} from './knowledge.mjs';
-const help='knowledge-cli.mjs init <NEW local folder> | backup-enable OWNER/REPO | backup-disable | begin <folder> --build <revision> [--tags ime,search] | finish <session> <checks.json or -> | pending | audit <session or run.json> | retry <session> | check | stats | queue | locate <run.json> | index | search <term> | plan <folder> [--tags ime,search] [--exclude network] [--mode quick|standard|full] [--changed name] [--drivers] | ingest <run.json> | review <decision.json> | verify <project> | backup | sync | sync-status | restore <snapshot.json> <NEW folder> [--root absolute-dir]';
+const help='knowledge-cli.mjs init <NEW local folder> | backup-enable OWNER/REPO | backup-disable | begin <folder> --build <revision> [--tags ime,search] | finish <session> <checks.json or -> | pending | audit <session or run.json> | retry <session> | check | stats | queue | locate <run.json> | index | search <term> | plan <folder> [--tags ime,search] [--exclude network] [--mode quick|standard|full] [--changed name] [--drivers] | ingest <run.json> | add-evidence <decision.json> <project> [--apply <preview>] | review <decision.json> | verify <project> | backup | sync | sync-status | restore <snapshot.json> <NEW folder> [--root absolute-dir]';
 function index(root,db,q){
   const {DatabaseSync}=createRequire(import.meta.url)('node:sqlite');
   const dir=plain(join(root,'index'),true);
@@ -36,18 +37,41 @@ function index(root,db,q){
   } finally {cache.close();}
 }
 
-function verify(folder,db,root){
+function verify(folder,db,root,proposal){
   const dir=realpathSync(plain(resolve(folder),true));
-  const local=json(join(plain(join(dir,'qa'),true),'knowledge-links.json'));
+  const map=join(plain(join(dir,'qa'),true),'knowledge-links.json');
+  const local=existsSync(map)?json(map):{project:json(join(dir,'qa','features.json')).project,
+    files:{},links:[],pending:[]};
+  const added=db.additions.filter(r=>r.evidence.project===digest(local.project));
+  assert(existsSync(map)||added.length||proposal,'Missing project link');
+  if(proposal)assert(local.project===proposal.local.project,'Wrong local project');
+  verifySources(root,db,dir,local.project,proposal);
   const project=digest(local.project);
-  const ids=local.links.map(x=>x.pattern);
-  const expected=db.patterns.filter(p=>p.sources.some(k=>db.evidence[k].project===project)).map(p=>p.id);
+  const ids=local.links.map(x=>x.pattern+'|'+x.evidence);
+  ids.push(...added.map(r=>r.target+'|'+r.key));
+  const expected=db.patterns.flatMap(p=>p.sources.filter(k=>db.evidence[k].project===project).map(k=>p.id+'|'+k));
   assert(ids.length===new Set(ids).size&&expected.every(x=>ids.includes(x)),'Missing project link');
+  // Logical receipts are opt-in. A mismatched file must never fall back to JSON.
+  for(const [key,mode] of Object.entries(local.digestModes??{})) {
+    assert(Object.hasOwn(local.files,key)&&['bytes','run-json-v1'].includes(mode)&&
+      !Object.hasOwn(local.sections??{},key),'Unknown or conflicting digest mode');
+  }
   for(const [key,rel] of Object.entries(local.files)){
     const path=realpathSync(plain(resolve(dir,rel)));
     assert(relative(dir,path).split(sep)[0]!=='..'&&path.startsWith(dir+sep),'Source outside project');
     let data=readFileSync(path);
-    if(local.sections?.[key]){
+    if(local.digestModes?.[key]==='run-json-v1'){
+      const run=JSON.parse(data.toString('utf8'));
+      assert(run.schema===1 && projectKey(run.project)===project && typeof run.id==='string' &&
+        run.id.trim() && Array.isArray(run.rows),'Wrong project or invalid run receipt');
+      const id=digest(project+'|'+run.id);
+      const path=join(plain(join(root,'usage'),true),id+'.json');
+      assert(existsSync(path),'Missing run receipt');
+      const usage=json(path);
+      assert(usage.key===id && usage.project===project && usage.receipt===key &&
+        digest(run.build)===usage.build,'Unmatched run receipt');
+      data=JSON.stringify(run);
+    }else if(local.sections?.[key]){
       const section=local.sections[key];
       assert(/^[a-zA-Z][a-zA-Z0-9]{1,32}$/.test(section),'Invalid section');
       const block=data.toString('utf8').split('const '+section+' = [')[1]?.split('];')[0];
@@ -106,13 +130,16 @@ function restore(file,target){
   for(const [name,data] of content)assert(publish(join(target,name),data),'Duplicate entry');
   const db=catalog(target);
   inspectStore(target,db);
-  return index(target,db);
+  const result=index(target,db);
+  assert(publish(join(target,'archive',receipt+'.json'),{receipt,content}),'Cannot retain restore point');
+  return result;
 }
 function main(){
   const {positionals:[cmd,arg,dest],values:v}=parseArgs({allowPositionals:true,options:{
-    build:{type:'string'},root:{type:'string'},help:{type:'boolean'},tags:{type:'string'},exclude:{type:'string'},mode:{type:'string'},changed:{type:'string',multiple:true},drivers:{type:'boolean'}
+    apply:{type:'string'},build:{type:'string'},root:{type:'string'},help:{type:'boolean'},tags:{type:'string'},exclude:{type:'string'},mode:{type:'string'},changed:{type:'string',multiple:true},drivers:{type:'boolean'}
   }});
   if(!cmd||v.help)return help;
+  assert(v.apply===undefined || cmd==='add-evidence','Unexpected --apply');
   if(cmd==='init')return init(arg);
   if(cmd==='backup-enable'||cmd==='backup-disable'){
     assert(!dest && !Object.keys(v).length && (cmd==='backup-enable'||!arg),'Use the configured user store only');
@@ -153,6 +180,14 @@ function main(){
       const c=json(join(root,'candidates',x.id+'.json'));
       return {candidate:x.id,localId:refs.find(v=>digest(v)===c.ref),signal:x.signal,related:x.related};
     });
+  }
+  if(cmd==='add-evidence'){
+    assert(arg && dest,'Specify a decision file and local project');
+    const result=addSource(root,db,dest,json(arg),v.apply,verify);
+    if(!result.applied)return result;
+    const updated=catalog(root);
+    index(root,updated);
+    return {...result,backup:syncKnowledge(root)};
   }
   if(cmd==='review'){
     const input=json(arg);backup(root);

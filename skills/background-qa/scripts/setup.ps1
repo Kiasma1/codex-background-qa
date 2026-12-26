@@ -87,8 +87,13 @@ Invoke-QaNode -e "const [a,b]=process.versions.node.split('.').map(Number);if (p
 Invoke-QaNode (Join-Path $PSScriptRoot 'selftest.mjs')
 Invoke-QaNode (Join-Path $PSScriptRoot 'regression.test.mjs')
 Invoke-QaNode (Join-Path $PSScriptRoot 'workflow.test.mjs')
+Invoke-QaNode (Join-Path $PSScriptRoot 'evidence.test.mjs')
+Invoke-QaNode (Join-Path $PSScriptRoot 'manual.test.mjs')
+Invoke-QaNode (Join-Path $PSScriptRoot 'export.test.mjs')
 if ($CheckOnly) {
   Invoke-QaNode (Join-Path $PSScriptRoot 'knowledge.test.mjs')
+  Invoke-QaNode (Join-Path $PSScriptRoot 'sources.test.mjs')
+  Invoke-QaNode (Join-Path $PSScriptRoot 'adoption.test.mjs')
   Invoke-QaNode (Join-Path $PSScriptRoot 'knowledge-backup.test.mjs')
   Write-Host 'Local files and offline checks passed. No install requested.'
   return

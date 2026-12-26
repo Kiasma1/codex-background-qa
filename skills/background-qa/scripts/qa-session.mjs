@@ -1,5 +1,6 @@
 // A local lifecycle for explorations without a project-specific runner.
 // Only hashes, catalog IDs and verdicts persist. Project data never names code.
+import {validSkipped} from './adoption.mjs';
 import {homedir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {existsSync,readFileSync,readdirSync,realpathSync} from 'node:fs';
@@ -88,8 +89,13 @@ function normalize(start,input){
     if(['fail','flaky'].includes(x.status))findings.push({caseId:id,priority:x.priority||'P2'});
     return {id,status:x.status,pattern:x.pattern||null,oracle:digest(x.expect),evidenceHash:digest(x.evidence)};
   });
-  return {schema:1,scope:'exploration',project:start.project,id:start.session,build:start.build,reviewed:input.reviewed===true,
+  // Validate before publishing the immutable receipt, including when the store is offline.
+  const attempted=rows.filter(x=>['pass','fail','flaky'].includes(x.status)).map(x=>x.pattern);
+  assert(validSkipped(input.skipped,[...allowed],attempted),'Invalid skipped pattern, reason or adoption');
+  const run={schema:1,scope:'exploration',project:start.project,id:start.session,build:start.build,reviewed:input.reviewed===true,
     plan:{knowledge:start.plan},rows,findings};
+  if(input.skipped!==undefined)run.skipped=input.skipped;
+  return run;
 }
 function seal(session,root,file){
   const begin=json(key(session,'start'));

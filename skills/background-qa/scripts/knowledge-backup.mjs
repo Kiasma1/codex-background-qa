@@ -1,5 +1,7 @@
+import {validSourceRecord} from './source-record.mjs';
 // The caller supplies a validated immutable snapshot. Project paths and commands
 // never choose the destination, executable or files included in a commit.
+import {validSkipped} from './adoption.mjs';
 import child from 'node:child_process';
 import {homedir} from 'node:os';
 import {createHash, randomUUID} from 'node:crypto';
@@ -11,7 +13,7 @@ const mutation='mutation($input:CreateCommitOnBranchInput!){createCommitOnBranch
 const sha=/^[0-9a-f]{64}$/;
 const commit=/^[0-9a-f]{40}$/;
 const archival=/^archive\/[0-9a-f]{64}\.json$/;
-const allowed=/^(?:schemas\/(?:taxonomy|pattern\.schema|profiles)|patterns\/(?:history|C-[a-f0-9]{24})|candidates\/C-[a-f0-9]{24}|usage\/[a-f0-9]{64}|evidence\/history|fixtures\/scenarios)\.json$/;
+const allowed=/^(?:schemas\/(?:taxonomy|pattern\.schema|profiles)|patterns\/(?:history|C-[a-f0-9]{24}|E-[a-f0-9]{64})|candidates\/C-[a-f0-9]{24}|usage\/[a-f0-9]{64}|evidence\/history|fixtures\/scenarios)\.json$/;
 const format=data=>JSON.stringify(data,null,2)+'\n';
 const blob=body=>createHash('sha1').update('blob '+Buffer.byteLength(body)+'\0').update(body).digest('hex');
 const requireSafe=(ok,code='unsafe-data')=>{if(!ok)throw Error(code);};
@@ -25,7 +27,8 @@ function validate(name,data){
   const body=JSON.stringify(data).replace('https://json-schema.org/draft/2020-12/schema','');
   requireSafe(!/(?:https?:\/\/|[a-z]:[\\/]|\\\\\\\\|\/(?:users|home|tmp)\/|[\w.+-]+@[\w.-]+\.|bearer\s+\S|(?:password|cookie|token|secret|authorization|api[_-]?key)[" ]*\s*[:=]\s*["a-z0-9]|github_pat_|gh[pours]_[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY)/i.test(body));
   if(name.startsWith('usage/')){
-    fields(data,'schema key project build stable stale hits attempted foreignAttempted candidates receipt');
+    fields(data,'schema key project build stable stale hits attempted foreignAttempted candidates receipt skipped');
+    requireSafe(validSkipped(data.skipped,data.hits,data.attempted));
     requireSafe(data.schema===1 && typeof data.stable==='boolean' && [true,false,undefined].includes(data.stale));
     for(const c of data.candidates){
       fields(c,'id signal related');
@@ -35,6 +38,8 @@ function validate(name,data){
   } else if(name.startsWith('candidates/')){
     fields(data,data.assets?'id project level signal priority ref assets title':'id project ref oracle level priority');
     if(data.assets)requireSafe(['visual-review','environment-review'].includes(data.signal));
+  } else if(name.startsWith('patterns/E-')){
+    requireSafe(validSourceRecord(name.slice('patterns/'.length),data));
   } else if(name.startsWith('patterns/C-')){
     fields(data,'candidate action target key pattern evidence');
     if(data.pattern)fields(data.pattern,'id category tags origin priority level title test expect scope sources');
@@ -197,7 +202,7 @@ export function reconcile(config,snapshot,previous,call=graphql,initial=false){
     for(const [path,oid] of state.files){
       if(archival.test(path)||!path.includes('/'))continue;
       requireSafe(before.has(path) && files.has(path),'remote-conflict');
-      if(/^(usage|candidates)\/|^patterns\/C-/.test(path))requireSafe(blob(files.get(path))===oid,'remote-conflict');
+      if(/^(usage|candidates)\/|^patterns\/[CE]-/.test(path))requireSafe(blob(files.get(path))===oid,'remote-conflict');
     }
   }
   const additions=[];

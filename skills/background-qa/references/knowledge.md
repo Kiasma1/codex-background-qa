@@ -105,3 +105,39 @@ node $cli check --root $dest
 ~~~
 
 `restore` 校验内容摘要，写入新目录并重建 SQLite 索引。核实数据后再按授权修改用户配置中的 `root`。原始项目证据和未收尾的本机会话需要单独保留。项目维护了 `qa/knowledge-links.json` 时可运行 `node $cli verify .` 核对来源。
+
+## 验证本地来源
+
+`node $cli verify <项目根>` 读取项目自己的 `qa/knowledge-links.json`。其 `files` 按摘要映射到项目内的文件。普通附件沿用字节摘要，已有 sections 保留原规则。只有已确认来自 usage.receipt 的摘要才在同一文件加 `"digestModes":{"<摘要>":"run-json-v1"}`。这会校验项目、构建、运行编号与入库记录，再按 Node 的 JSON.stringify 计算回执。排版和行尾不影响回执，字段顺序与业务内容仍影响结果。不要在字节校验失败后自动改用回执。每个摘要只能使用一种方式。未入库的运行、目录不匹配或缺原件时保留待核状态。该映射只留在项目里。
+
+### 按已登记测试统计采用
+
+在知识库的 `schemas/profiles.json` 中按项目摘要设置 `adapt[模式ID]`，保留适配后的 `feature`、`test`、`expect`。可选的 `binding` 只写 `caseId` 与 `testName`。同源和跨项目都要精确匹配登记的功能、用例和测试名。原来源已关联的用例继续保留，重复绑定只计一次。跨项目还要满足标签、排除项和来源限制。
+
+`attempted` 统计实际执行的 pass、fail、flaky，受阻和未执行不计。同源不计入 `foreignAttempted`。采纳建议、检索命中和运行成功分别记录。
+
+### 采用统计和未采用原因
+
+`check`、`stats` 的 `adoption` 从现有运行记录重新计算。按当前模式等级查看 `byLevel`。只有 stable 为 true 且 stale 为 false 的运行才计入 stableAttempted。过期、未通过稳定性核查和缺少历史字段分开统计。跨项目采用缺字段的轮次见 unknownForeignRuns。历史命中、采用与独立来源数量分别计算。
+
+探索用 `finish` 的输入或正式回归封存前的 run 可选填 `skipped`，例如 `[{"pattern":"K-EXAMPLE","reason":"no-binding"}]`。只记录本轮命中但未执行的建议，每个模式一次。可选值为 not-applicable（不适用）、environment-blocked（环境受阻）、equivalent-test（已有等价测试）、no-binding（无绑定）、out-of-scope（超范围）。没有记录时显示 unknown，不补造历史原因。
+
+### 追加经过复核的独立来源
+
+`review` 的 link 仍只确认已有模式与候选的关系。只有已核对原始观察、判定属于同一模式且获准追加时，才使用 `add-evidence`。先让所有读写、恢复、备份端都升级到支持 `patterns/E-*.json` 的版本。旧端遇到新记录会停止读取。
+
+示例为本地复核决定，路径以项目根为准。reviewer 由主助手核对身份。项目的 qa/features.json 必须登记同名项目。先在原环境用 `verify` 检查历史映射，已有本地来源的旧项目需保留完整 qa/knowledge-links.json。新项目第一次追加时可以没有旧映射。
+
+```json
+{
+  "target": "K-EXAMPLE", "project": "Editor", "caseId": "SAVE",
+  "reviewer": "reviewer-id", "reviewed": true, "samePattern": true,
+  "level": "L3", "before": "qa/reports/run-red/run.json",
+  "after": "qa/reports/run-green/run.json"
+}
+```
+
+- L2 只提交已稳定复现的 before，省略 after。L3 要求失败在先，再以另一个构建、同一用例及同一断言版本通过。两个回执都应完成入库且未过期，失败轮次事前检索命中目标。仅支持启用[结构化证据](regression.md#可选的界面评审交接)的自动回归。重复尝试必须一致，原附件仍须可核对。
+- 在原项目确认适用范围、实测内容和操作人。先运行 `node <技能目录>/scripts/knowledge-cli.mjs add-evidence decision.json <项目根>`。预览返回来源键、拟定等级、独立项目数和 preview 摘要。核对无误后，同一命令追加 `--apply <本次preview摘要>`。证据或目录版本变化需重新预览。确认只针对本次输入。
+- 写入时先保留本地快照，新增项目侧 `qa/knowledge-evidence/E-*.json` 和库中 `patterns/E-*.json`，保留原记录。前者保存相对路径，只留在项目。后者限项目、操作人及回执摘要、模式和用例 ID、等级等结构化字段。相同模式、项目、等级只能有一条追加记录。低等级历史保留。当前等级由核证来源合成，L4 至少需要两个不同项目各自满足 L3。相同项目重复执行或 link 不增加独立项目数。
+- 执行后用 `verify <项目根>`、`check`、`stats` 和 `search <模式ID>` 复核，单独看 backup.status。备份离线时保留新增记录。中断、冲突或升级异常时暂停新写入和同步，保留两端文件。确认同一内容后可再次预览并执行以补齐中断的写入，冲突不可覆盖。必要时用 `index` 重建索引。回退时将变更前快照恢复到新目录，保留新版目录和待前向合并的记录。恢复不会替换当前配置或启用同步。

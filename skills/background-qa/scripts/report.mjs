@@ -7,7 +7,7 @@ function viewer(data){
   const labels={pass:'通过',fail:'失败',flaky:'不稳定',pending:'待判断',untested:'未测',blocked:'受阻',review:'待验收',block:'暂缓交付'};
   const badge=x=>'<span class="badge '+esc(x)+'">'+esc(labels[x]??x)+'</span>';
   const line=(title,value)=>'<div class="line"><b>'+esc(title)+'</b><div>'+esc(typeof value==='object'?JSON.stringify(value,null,2):value)+'</div></div>';
-  const steps=x=>line('操作',x.steps.map((v,i)=>i+1+'. '+v).join('\n'))+line('预期',x.expect);
+  const steps=x=>line('操作',(Array.isArray(x.steps)?x.steps:[]).map((v,i)=>i+1+'. '+v).join('\n'))+line('预期',x.expect);
   const tabs=['概览','功能覆盖','用例与证据','缺陷台账','回归对照','独立验收'];
   const diffLabels={regressed:'新增回归',redGreen:'旧失败、新通过',unstable:'不稳定',changed:'新增或断言变化',missing:'本轮移除',incomplete:'证据不足'};
   let current=0,tab=0,filter='',query='',feature='';
@@ -88,7 +88,12 @@ function viewer(data){
         const y=rows.get(x.id);
         return group(x.title,x.id+' · '+x.priority+' · '+features.get(x.feature).title+' · '+x.driver,
           steps(x)+line('断言',x.tests?.join('\n')??x.driver)+
-          (y.attempts.length?y.attempts.map((a,i)=>line('实际 '+(i+1),labels[a.status]+' · '+a.reason)+line('证据',a.evidence??'缺少证据')).join(''):
+          (y.attempts.length?y.attempts.map((a,i)=>{
+            const record=y.manual?.[i];
+            return line('实际 '+(i+1),labels[a.status]+' · '+a.reason)+
+              (record?line('人工验收',[record.device,record.tester,record.time].join(' · ')):'')+
+              line('证据',a.evidence??'缺少证据');
+          }).join(''):
           line('实际',!y.selected?'本轮未选':x.driver==='manual'?'需人工验收':'尚未执行'))+
           line('关联缺陷',s.bugs.filter(b=>b.cases.includes(x.id)).map(x=>x.id).join('、')||'无'),badge(y.status));
       }).join('')||'<p>没有匹配用例。</p>';
@@ -103,7 +108,7 @@ function viewer(data){
           line('证据范围',x.limit??x.proof)+(x.location?line('原记录',x.location):'')+chips(x.cases),badge(bugs.get(x.id).status));
       }).join('');
     }else if(tab===4){
-      html='<article><h2>本轮选例</h2>'+line('触发',r.trigger.action+' · '+r.trigger.why)+line('范围',r.plan.effective+' · '+r.plan.ids.length+' 项')+line('直接与关联',r.plan.impact.join('、')||'无指定功能')+line('输入变化',r.plan.changed.join('\n')||'无')+'</article>';
+      html='<article><h2>本轮选例</h2>'+line('触发',r.trigger.action+' · '+r.trigger.why)+line('请求范围',r.plan.mode)+line('实际范围',r.plan.effective+' · '+r.plan.ids.length+' 项')+line('入选用例',r.plan.ids.join('、')||'无')+line('直接与关联',r.plan.impact.join('、')||'无指定功能')+line('输入变化',r.plan.changed.join('\n')||'无')+'</article>';
       if(r.previous){
         html+='<h2>上次运行</h2><p>'+esc(fmt(r.previous.start)+' · '+r.previous.id+' · '+r.previous.build.slice(0,12))+'</p>';
         for(const [k,v] of Object.entries(r.difference))
@@ -114,7 +119,12 @@ function viewer(data){
         line('预期',h.expect)+(h.adapter?line('方法',h.adapter):'')+line('旧版',h.old.status+' · '+JSON.stringify(h.old.actual))+line('本版',h.current.status+' · '+JSON.stringify(h.current.actual))+chips([h.case_id]))).join('');
     }else{
       const x=r.review;
-      html='<article><h2>独立 QA</h2>'+(x?line('轮次',x.id)+line('状态',labels[x.status]??x.status)+line('观察',x.summary)+line('范围',x.scope)+line('证据',x.evidence)+
+      const audit=g.independent;
+      const mode={missing:'缺回执','self-test':'仅自测',independent:'独立验收'}[audit?.mode]??'旧记录未核验';
+      html='<article><h2>独立 QA · '+esc(mode)+'</h2>'+
+        (audit?.items??[]).map(i=>group(i.id,i.reason,line('证据编号',i.evidenceId??'无有效编号')+
+          (i.fix?line('处理建议',i.fix):''),badge(i.level))).join('')+
+        (x?line('轮次',x.id)+line('审阅者',x.reviewer)+line('回执自报',labels[x.status]??x.status)+line('观察',x.summary)+line('范围',x.scope)+
         (x.findings??[]).map(v=>group(v.title,v.priority+' · '+v.id+' · '+v.status,line('实际',v.observed)+steps(v)+line('证据',v.evidence))).join(''):
         '<p>本构建未附独立验收记录，自动测试单独计数。</p>')+'</article>';
       html+='<h2>自动发现</h2>'+(r.findings.map(x=>group(x.title,x.caseId+' · '+x.priority,steps(x)+link(x.caseId))).join('')||'<p>本轮未产生失败或不稳定用例。</p>');
@@ -141,16 +151,16 @@ function viewer(data){
 }
 export function dashboard(items){
   const pick=(x,keys)=>Object.fromEntries(keys.split(' ').map(k=>[k,x[k]]));
-  const fields=(xs,keys)=>(xs??[]).map(x=>pick(x,keys));
+  const fields=(xs,keys)=>(Array.isArray(xs)?xs:[]).filter(Boolean).map(x=>pick(x,keys));
   const payload=items.map(({suite,run,knowledge})=>{
     const {id,build,start,summary,gate,audit,trigger,plan,automated,automatedOK,rows,bugs,review,previous,difference,findings,drift,probes}=run;
     const publicSuite={project:suite.project,features:fields(suite.features,'id title entries sources related'),
       cases:fields(suite.cases,'id title priority feature driver steps expect tests'),
       bugs:fields(suite.bugs,'id title priority origin source observed steps expect proof cases limit location')};
     return {suite:publicSuite,knowledge:knowledge&&{...pick(knowledge,'ok retrieval collection linked attempted foreignAttempted signals added'),backupStatus:knowledge.backup?.status},run:{id,build,start,summary,gate,audit:pick(audit,'entries ok problems'),trigger,plan,automated,automatedOK,
-      rows:rows.map(x=>({...pick(x,'id status selected'),attempts:fields(x.attempts,'status reason evidence')})),
-      bugs:fields(bugs,'id status'),review:review&&{...pick(review,'id summary scope evidence status'),
-        findings:fields(review.findings,'id title priority status observed steps expect evidence')},
+      rows:rows.map(x=>({...pick(x,'id status selected'),manual:x.manual?.map(m=>m&&pick(m,'device tester time')),attempts:fields(x.attempts,'status reason evidence')})),
+      bugs:fields(bugs,'id status'),review:review&&{...pick(review,'id reviewer summary scope status'),
+        findings:fields(review.findings,'id title priority status observed steps expect evidence').map(f=>({...f,evidence:typeof f.evidence==='string'?f.evidence:f.evidence?.sha256}))},
       previous,difference,findings:fields(findings,'caseId priority title steps expect'),drift,
       probes:fields(probes,'title bug case_id expect old current adapter'),
       artifacts:{subject:run.artifacts?.subject??suite.project}}};
